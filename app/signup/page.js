@@ -1,0 +1,110 @@
+"use client";
+
+import { useState } from "react";
+import { useAuth } from "@/components/AuthContext";
+import { Button } from "@/components/Button";
+import Link from "next/link";
+import { motion } from "framer-motion";
+
+export default function SignupPage() {
+    const [name, setName] = useState("");
+    const [email, setEmail] = useState("");
+    const [password, setPassword] = useState("");
+    const { signup } = useAuth();
+
+    const handleSubmit = (e) => {
+        e.preventDefault();
+        signup(name, email, password);
+    };
+
+    return (
+        <main className="section-padding spiritual-gradient" style={{ minHeight: '90vh', display: 'flex', alignItems: 'center' }}>
+            <div className="container" style={{ maxWidth: '450px' }}>
+                <motion.div
+                    initial={{ opacity: 0, y: 20 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    style={{
+                        backgroundColor: 'var(--card-bg)',
+                        padding: '3rem 2.5rem',
+                        borderRadius: '30px',
+                        boxShadow: '0 20px 50px rgba(0,0,0,0.05)',
+                        border: '1px solid var(--border)',
+                        textAlign: 'center'
+                    }}
+                >
+                    <h1 style={{ marginBottom: '1rem', color: 'var(--maroon)' }}>Create account</h1>
+                    <p style={{ color: 'var(--sandalwood)', marginBottom: '2.5rem', fontSize: '0.95rem' }}>
+                        Start your journey toward conscious living today.
+                    </p>
+
+                    <form onSubmit={handleSubmit} style={{ textAlign: 'left' }}>
+                        <div style={{ marginBottom: '1.5rem' }}>
+                            <label style={{ display: 'block', marginBottom: '0.5rem', fontSize: '0.9rem', fontWeight: '600' }}>Full Name</label>
+                            <input
+                                type="text"
+                                required
+                                value={name}
+                                onChange={(e) => setName(e.target.value)}
+                                style={{
+                                    width: '100%',
+                                    padding: '0.8rem 1rem',
+                                    borderRadius: '12px',
+                                    border: '1px solid var(--border)',
+                                    backgroundColor: 'var(--background)',
+                                    color: 'var(--foreground)'
+                                }}
+                                placeholder="Your Name"
+                            />
+                        </div>
+
+                        <div style={{ marginBottom: '1.5rem' }}>
+                            <label style={{ display: 'block', marginBottom: '0.5rem', fontSize: '0.9rem', fontWeight: '600' }}>Email Address</label>
+                            <input
+                                type="email"
+                                required
+                                value={email}
+                                onChange={(e) => setEmail(e.target.value)}
+                                style={{
+                                    width: '100%',
+                                    padding: '0.8rem 1rem',
+                                    borderRadius: '12px',
+                                    border: '1px solid var(--border)',
+                                    backgroundColor: 'var(--background)',
+                                    color: 'var(--foreground)'
+                                }}
+                                placeholder="name@example.com"
+                            />
+                        </div>
+
+                        <div style={{ marginBottom: '2rem' }}>
+                            <label style={{ display: 'block', marginBottom: '0.5rem', fontSize: '0.9rem', fontWeight: '600' }}>Password</label>
+                            <input
+                                type="password"
+                                required
+                                value={password}
+                                onChange={(e) => setPassword(e.target.value)}
+                                style={{
+                                    width: '100%',
+                                    padding: '0.8rem 1rem',
+                                    borderRadius: '12px',
+                                    border: '1px solid var(--border)',
+                                    backgroundColor: 'var(--background)',
+                                    color: 'var(--foreground)'
+                                }}
+                                placeholder="••••••••"
+                            />
+                        </div>
+
+                        <Button variant="primary" style={{ width: '100%', marginBottom: '1.5rem' }}>
+                            Sign Up
+                        </Button>
+                    </form>
+
+                    <p style={{ fontSize: '0.9rem', color: 'var(--foreground)', opacity: 0.7 }}>
+                        Already have an account? <Link href="/login" style={{ color: 'var(--saffron)', fontWeight: '600' }}>Sign In</Link>
+                    </p>
+                </motion.div>
+            </div>
+        </main>
+    );
+}

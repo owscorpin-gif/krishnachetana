@@ -1,80 +1,108 @@
 "use client";
 
 import { motion } from "framer-motion";
+import { useAuth } from "@/components/AuthContext";
+import { useEffect } from "react";
+import { useRouter } from "next/navigation";
+import SectionHeading from "@/components/SectionHeading"; // Assuming this component exists
+import Button from "@/components/Button"; // Assuming this component exists
 
 export default function DashboardPage() {
-    const myCourses = [
-        { title: "Introduction to Vedic Philosophy", progress: 65, teacher: "Swami Vidyananda", nextLesson: "Lesson 4: The 4 Paths of Yoga" },
-        { title: "The Art of Conscious Meditation", progress: 20, teacher: "Acharya Devi", nextLesson: "Lesson 2: Breath Awareness" }
+    const { user, isLoading } = useAuth();
+    const router = useRouter();
+
+    useEffect(() => {
+        if (!isLoading && !user) {
+            router.push("/login?redirect=/dashboard");
+        }
+    }, [user, isLoading, router]);
+
+    if (isLoading || !user) {
+        return <div style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>Loading your journey...</div>;
+    }
+
+    const enrolledCourses = [
+        { id: 1, title: "Bhagavad Gita Fundamentals", progress: 65, lastAccessed: "2 days ago", image: "https://images.unsplash.com/photo-1545062990-4a95e8e4b787?auto=format&fit=crop&w=400&q=80" },
+        { id: 2, title: "Art of Mindful Meditation", progress: 30, lastAccessed: "Yesterday", image: "https://images.unsplash.com/photo-1506126613408-eca07ce68773?auto=format&fit=crop&w=400&q=80" }
     ];
 
     const milestones = [
-        { title: "First Step", date: "Oct 01, 2025", desc: "Completed first lesson" },
-        { title: "Seeker", date: "Oct 10, 2025", desc: "Finished 5 lessons" }
+        { id: 1, title: "7 Day Meditation Streak", date: "Oct 12, 2025", icon: "🧘" },
+        { id: 2, title: "First Course Completed", date: "Sep 28, 2025", icon: "🎓" }
     ];
 
     return (
-        <main style={{ paddingTop: 'calc(var(--nav-height) + 40px)', minHeight: '80vh', backgroundColor: '#F9F7F5' }}>
+        <main className="section-padding spiritual-gradient" style={{ minHeight: '100vh', paddingTop: '120px' }}>
             <div className="container">
-                <div style={{ display: 'flex', gap: '2rem', alignItems: 'center', marginBottom: '3rem' }}>
-                    <div style={{ width: '80px', height: '80px', borderRadius: '50%', backgroundColor: 'var(--saffron)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'white', fontSize: '2rem', fontWeight: 'bold' }}>
-                        SD
-                    </div>
+                <header style={{ marginBottom: '3rem', display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end' }}>
                     <div>
-                        <h1 style={{ fontFamily: 'var(--font-serif)', fontSize: '2.5rem' }}>Welcome back, Syama</h1>
-                        <p style={{ opacity: 0.6 }}>Level 2 • 340 Spiritual Points</p>
+                        <h1 style={{ fontSize: '2.5rem', color: 'var(--maroon)', marginBottom: '0.5rem' }}>Namaste, {user.name.split(' ')[0]}</h1>
+                        <p style={{ color: 'var(--sandalwood)', fontSize: '1.1rem' }}>Welcome back to your spiritual sanctuary.</p>
                     </div>
-                </div>
+                    <div style={{ textAlign: 'right' }}>
+                        <span style={{ display: 'block', fontSize: '0.85rem', color: 'var(--sandalwood)', fontWeight: '600', textTransform: 'uppercase' }}>Daily Inspiration</span>
+                        <p style={{ fontSize: '1rem', fontStyle: 'italic', maxWidth: '300px' }}>"The soul is never born nor dies at any time."</p>
+                    </div>
+                </header>
 
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 350px', gap: '3rem' }}>
-                    {/* Main Area */}
+                <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr', gap: '2.5rem' }}>
+                    {/* Left Column: Progress */}
                     <div>
-                        <h2 style={{ fontFamily: 'var(--font-serif)', fontSize: '1.8rem', marginBottom: '1.5rem' }}>Active Journeys</h2>
-                        <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
-                            {myCourses.map((course, i) => (
-                                <div key={i} style={{ backgroundColor: 'white', padding: '2rem', borderRadius: '24px', border: '1px solid var(--border)', boxShadow: '0 4px 15px rgba(0,0,0,0.03)' }}>
-                                    <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '1rem' }}>
-                                        <h3 style={{ fontSize: '1.2rem', fontFamily: 'var(--font-serif)' }}>{course.title}</h3>
-                                        <span style={{ color: 'var(--saffron)', fontWeight: '700' }}>{course.progress}%</span>
+                        <SectionHeading title="Your Active Journeys" centered={false} />
+                        <div style={{ display: 'grid', gap: '1.5rem', marginTop: '2rem' }}>
+                            {enrolledCourses.map(course => (
+                                <motion.div
+                                    key={course.id}
+                                    whileHover={{ x: 10 }}
+                                    style={{
+                                        backgroundColor: 'var(--card-bg)',
+                                        padding: '1.5rem',
+                                        borderRadius: '20px',
+                                        display: 'flex',
+                                        gap: '1.5rem',
+                                        border: '1px solid var(--border)',
+                                        alignItems: 'center'
+                                    }}
+                                >
+                                    <img src={course.image} alt="" style={{ width: '100px', height: '100px', borderRadius: '12px', objectFit: 'cover' }} />
+                                    <div style={{ flexGrow: 1 }}>
+                                        <h3 style={{ fontSize: '1.2rem', marginBottom: '0.5rem' }}>{course.title}</h3>
+                                        <div style={{ width: '100%', height: '8px', backgroundColor: 'var(--background)', borderRadius: '4px', marginBottom: '0.5rem' }}>
+                                            <div style={{ width: `${course.progress}%`, height: '100%', backgroundColor: 'var(--saffron)', borderRadius: '4px' }} />
+                                        </div>
+                                        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.85rem', opacity: 0.7 }}>
+                                            <span>{course.progress}% Completed</span>
+                                            <span>Last accessed {course.lastAccessed}</span>
+                                        </div>
                                     </div>
-                                    <div style={{ height: '8px', backgroundColor: '#EEE', borderRadius: '4px', marginBottom: '1.5rem', overflow: 'hidden' }}>
-                                        <div style={{ width: `${course.progress}%`, height: '100%', backgroundColor: 'var(--saffron)' }} />
-                                    </div>
-                                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                                        <p style={{ fontSize: '0.9rem', opacity: 0.7 }}>Next: {course.nextLesson}</p>
-                                        <button style={{ padding: '8px 20px', borderRadius: '20px', backgroundColor: 'var(--maroon)', color: 'white', border: 'none', cursor: 'pointer', fontWeight: '600' }}>
-                                            Continue
-                                        </button>
-                                    </div>
-                                </div>
+                                    <Button variant="outline" style={{ padding: '0.5rem 1rem', fontSize: '0.85rem' }}>Continue</Button>
+                                </motion.div>
                             ))}
                         </div>
                     </div>
 
-                    {/* Sidebar */}
+                    {/* Right Column: Milestones & Stats */}
                     <div>
-                        <div style={{ backgroundColor: 'white', padding: '2rem', borderRadius: '24px', border: '1px solid var(--border)', marginBottom: '2rem' }}>
-                            <h3 style={{ fontFamily: 'var(--font-serif)', fontSize: '1.3rem', marginBottom: '1.5rem' }}>Milestones</h3>
-                            <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
-                                {milestones.map((ms, i) => (
-                                    <div key={i} style={{ display: 'flex', gap: '1rem' }}>
-                                        <div style={{ width: '40px', height: '40px', backgroundColor: 'var(--ivory)', borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-                                            ✨
-                                        </div>
-                                        <div>
-                                            <h4 style={{ fontSize: '0.95rem', fontWeight: '700' }}>{ms.title}</h4>
-                                            <p style={{ fontSize: '0.85rem', opacity: 0.6 }}>{ms.desc}</p>
-                                        </div>
+                        <SectionHeading title="Sacred Milestones" centered={false} />
+                        <div style={{
+                            backgroundColor: 'var(--card-bg)',
+                            padding: '2rem',
+                            borderRadius: '20px',
+                            border: '1px solid var(--border)',
+                            marginTop: '2rem'
+                        }}>
+                            {milestones.map(milestone => (
+                                <div key={milestone.id} style={{ display: 'flex', gap: '1rem', marginBottom: '1.5rem', alignItems: 'center' }}>
+                                    <div style={{ fontSize: '1.5rem', width: '45px', height: '45px', backgroundColor: 'var(--background)', borderRadius: '12px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                                        {milestone.icon}
                                     </div>
-                                ))}
-                            </div>
-                        </div>
-
-                        <div style={{ backgroundColor: 'var(--teal)', padding: '2rem', borderRadius: '24px', color: 'white' }}>
-                            <h3 style={{ fontFamily: 'var(--font-serif)', fontSize: '1.3rem', marginBottom: '1rem' }}>Daily Wisdom</h3>
-                            <p style={{ fontSize: '0.95rem', fontStyle: 'italic', opacity: 0.9, lineHeight: '1.6' }}>
-                                "The mind is its own place, and in itself can make a heaven of hell, a hell of heaven."
-                            </p>
+                                    <div>
+                                        <h4 style={{ fontSize: '1rem' }}>{milestone.title}</h4>
+                                        <p style={{ fontSize: '0.8rem', opacity: 0.6 }}>Unlocked on {milestone.date}</p>
+                                    </div>
+                                </div>
+                            ))}
+                            <Button variant="ghost" style={{ width: '100%', marginTop: '1rem' }}>View All Badges</Button>
                         </div>
                     </div>
                 </div>

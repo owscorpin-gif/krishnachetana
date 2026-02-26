@@ -24,9 +24,11 @@ export default function RootLayout({ children }) {
     <html lang="en">
       <body className={`${playfair.variable} ${inter.variable}`}>
         <ThemeProvider>
-          <Navbar />
-          {children}
-          <Footer />
+          <AuthProvider>
+            <Navbar />
+            {children}
+            <Footer />
+          </AuthProvider>
         </ThemeProvider>
       </body>
     </html>

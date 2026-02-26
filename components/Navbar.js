@@ -4,12 +4,13 @@ import { useState, useEffect } from "react";
 import Link from "next/link";
 import { motion, AnimatePresence } from "framer-motion";
 import { Button } from "./Button";
-import { useTheme } from "./ThemeProvider";
+import { useAuth } from "./AuthContext";
 
 export default function Navbar() {
     const [isScrolled, setIsScrolled] = useState(false);
     const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
     const { theme, toggleTheme } = useTheme();
+    const { user, logout } = useAuth();
 
     useEffect(() => {
         const handleScroll = () => {
@@ -101,9 +102,26 @@ export default function Navbar() {
                         {theme === "light" ? "🌙" : "☀️"}
                     </button>
 
-                    <Button variant="primary" className="nav-cta">
-                        Begin Journey
-                    </Button>
+                    {user ? (
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '1.5rem' }}>
+                            <Link href={user.role === 'admin' ? '/admin/dashboard' : '/dashboard'} style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                                <img src={user.avatar} alt={user.name} style={{ width: '32px', height: '32px', borderRadius: '50%', border: '2px solid var(--gold)' }} />
+                                <span style={{ color: 'var(--foreground)', fontSize: '0.9rem', fontWeight: '600' }}>{user.name.split(' ')[0]}</span>
+                            </Link>
+                            <button onClick={logout} style={{ background: 'none', border: 'none', color: 'var(--saffron)', fontSize: '0.85rem', cursor: 'pointer', fontWeight: '600' }}>
+                                Sign Out
+                            </button>
+                        </div>
+                    ) : (
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
+                            <Link href="/login" style={{ color: 'var(--foreground)', fontSize: '0.9rem', fontWeight: '500' }}>Sign In</Link>
+                            <Link href="/signup">
+                                <Button variant="primary" style={{ padding: '0.5rem 1.2rem', fontSize: '0.9rem' }}>
+                                    Join Now
+                                </Button>
+                            </Link>
+                        </div>
+                    )}
                 </div>
 
                 {/* Mobile Toggle */}
