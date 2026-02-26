@@ -5,7 +5,7 @@ import { useAuth } from "@/components/AuthContext";
 import { useEffect } from "react";
 import { useRouter } from "next/navigation";
 import SectionHeading from "@/components/SectionHeading"; // Assuming this component exists
-import Button from "@/components/Button"; // Assuming this component exists
+import { Button } from "@/components/Button";
 
 export default function DashboardPage() {
     const { user, isLoading } = useAuth();
@@ -23,7 +23,7 @@ export default function DashboardPage() {
 
     const enrolledCourses = [
         { id: 1, title: "Bhagavad Gita Fundamentals", progress: 65, lastAccessed: "2 days ago", image: "https://images.unsplash.com/photo-1545062990-4a95e8e4b787?auto=format&fit=crop&w=400&q=80" },
-        { id: 2, title: "Art of Mindful Meditation", progress: 30, lastAccessed: "Yesterday", image: "https://images.unsplash.com/photo-1506126613408-eca07ce68773?auto=format&fit=crop&w=400&q=80" }
+        { id: 2, title: "Art of Mindful Meditation", progress: 30, lastAccessed: "Yesterday", image: "https://images.unsplash.com/photo-1528715471579-d1bcf0ba5e83?auto=format&fit=crop&w=400&q=80" }
     ];
 
     const milestones = [

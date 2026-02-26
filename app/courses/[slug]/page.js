@@ -108,7 +108,8 @@ export default function CourseDetail({ params }) {
                             height: '200px',
                             borderRadius: '16px',
                             overflow: 'hidden',
-                            marginBottom: '1.5rem'
+                            marginBottom: '1.5rem',
+                            backgroundColor: 'var(--background)'
                         }}>
                             <img src={course.image} alt={course.title} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
                         </div>

@@ -4,7 +4,8 @@ import { useState, useEffect } from "react";
 import Link from "next/link";
 import { motion, AnimatePresence } from "framer-motion";
 import { Button } from "./Button";
-import { useAuth } from "./AuthContext";
+import { useTheme } from "./ThemeProvider";
+import { useAuth } from "@/components/AuthContext";
 
 export default function Navbar() {
     const [isScrolled, setIsScrolled] = useState(false);
@@ -105,7 +106,7 @@ export default function Navbar() {
                     {user ? (
                         <div style={{ display: 'flex', alignItems: 'center', gap: '1.5rem' }}>
                             <Link href={user.role === 'admin' ? '/admin/dashboard' : '/dashboard'} style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                                <img src={user.avatar} alt={user.name} style={{ width: '32px', height: '32px', borderRadius: '50%', border: '2px solid var(--gold)' }} />
+                                <img src={user.avatar} alt={user.name} style={{ width: '32px', height: '32px', borderRadius: '50%', border: '2px solid var(--gold)', backgroundColor: 'var(--ivory)' }} />
                                 <span style={{ color: 'var(--foreground)', fontSize: '0.9rem', fontWeight: '600' }}>{user.name.split(' ')[0]}</span>
                             </Link>
                             <button onClick={logout} style={{ background: 'none', border: 'none', color: 'var(--saffron)', fontSize: '0.85rem', cursor: 'pointer', fontWeight: '600' }}>

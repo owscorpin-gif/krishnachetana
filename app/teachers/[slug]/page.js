@@ -27,11 +27,7 @@ export default function TeacherProfile({ params }) {
             <section style={{ backgroundColor: 'var(--ivory)', padding: '80px 0', borderBottom: '1px solid var(--border)' }}>
                 <div className="container" style={{ display: 'flex', gap: '4rem', alignItems: 'center' }}>
                     <div style={{
-                        width: '300px',
-                        height: '300px',
-                        borderRadius: '50%',
-                        overflow: 'hidden',
-                        border: '8px solid white',
+                        backgroundColor: 'var(--ivory)',
                         boxShadow: '0 20px 40px rgba(0, 0, 0, 0.1)',
                         flexShrink: 0
                     }}>

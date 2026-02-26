@@ -55,11 +55,20 @@ export default function Testimonials() {
                             </p>
 
                             <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
-                                <img
-                                    src={testimonial.avatar}
-                                    alt={testimonial.name}
-                                    style={{ width: '50px', height: '50px', borderRadius: '50%', objectFit: 'cover' }}
-                                />
+                                <div style={{
+                                    width: '60px',
+                                    height: '60px',
+                                    borderRadius: '50%',
+                                    overflow: 'hidden',
+                                    border: '2px solid var(--ivory)',
+                                    backgroundColor: 'var(--background)'
+                                }}>
+                                    <img
+                                        src={`https://api.dicebear.com/7.x/avataaars/svg?seed=${testimonial.name}`}
+                                        alt={testimonial.name}
+                                        style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                                    />
+                                </div>
                                 <div>
                                     <h4 style={{ fontSize: '1rem', fontWeight: '700', marginBottom: '0.1rem' }}>{testimonial.name}</h4>
                                     <p style={{ fontSize: '0.8rem', opacity: 0.6 }}>{testimonial.role}</p>

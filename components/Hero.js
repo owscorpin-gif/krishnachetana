@@ -22,7 +22,7 @@ export default function Hero() {
                 left: 0,
                 right: 0,
                 bottom: 0,
-                backgroundImage: 'linear-gradient(to right, rgba(18, 13, 10, 0.9) 0%, rgba(18, 13, 10, 0.4) 100%), url("https://images.unsplash.com/photo-1545062990-4a95e8e4b787?auto=format&fit=crop&w=1920&q=80")',
+                backgroundImage: 'linear-gradient(to right, rgba(18, 13, 10, 0.9) 0%, rgba(18, 13, 10, 0.4) 100%), url("https://images.unsplash.com/photo-1542332213-31f87348057f?auto=format&fit=crop&w=1920&q=80")',
                 backgroundSize: 'cover',
                 backgroundPosition: 'center',
                 zIndex: 1

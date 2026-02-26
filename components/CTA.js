@@ -1,6 +1,7 @@
 "use client";
 
 import { motion } from "framer-motion";
+import Link from "next/link";
 import { Button } from "./Button";
 
 export default function CTA() {
@@ -57,8 +58,12 @@ export default function CTA() {
                         Join our global community of conscious learners and access authentic Vedic wisdom that transforms mind, body, and spirit.
                     </p>
                     <div style={{ display: 'flex', justifyContent: 'center', gap: '1.5rem', flexWrap: 'wrap' }}>
-                        <Button variant="primary">Create Free Account</Button>
-                        <Button variant="outline" style={{ border: '2px solid white', color: 'white' }}>Support the Mission</Button>
+                        <Link href="/signup">
+                            <Button variant="primary">Create Free Account</Button>
+                        </Link>
+                        <Link href="/community">
+                            <Button variant="outline" style={{ border: '2px solid white', color: 'white' }}>Support the Mission</Button>
+                        </Link>
                     </div>
 
                     <p style={{ marginTop: '3rem', color: 'var(--gold)', fontSize: '0.9rem', fontWeight: '600' }}>

@@ -9,10 +9,10 @@ export default function LibraryPage() {
     const tabs = ["Articles", "Scriptures", "Audio", "Meditations"];
 
     const resources = [
-        { title: "Understanding the Vedas", type: "Articles", duration: "10 min read", image: "https://images.unsplash.com/photo-1545062990-4a95e8e4b787?auto=format&fit=crop&w=400&q=80" },
-        { title: "Srimad Bhagavatam - Canto 1", type: "Scriptures", duration: "PDF Download", image: "https://images.unsplash.com/photo-1605722243979-fe0be8158232?auto=format&fit=crop&w=400&q=80" },
+        { title: "Understanding the Vedas", type: "Articles", duration: "10 min read", image: "https://images.unsplash.com/photo-1544178170-c97216335f6a?auto=format&fit=crop&w=400&q=80" },
+        { title: "Srimad Bhagavatam - Canto 1", type: "Scriptures", duration: "PDF Download", image: "https://images.unsplash.com/photo-1545062990-4a95e8e4b787?auto=format&fit=crop&w=400&q=80" },
         { title: "The Power of Sound", type: "Audio", duration: "45 min", image: "https://images.unsplash.com/photo-1512290923902-8a9f81dc206e?auto=format&fit=crop&w=400&q=80" },
-        { title: "Morning Gratitude Meditation", type: "Meditations", duration: "15 min", image: "https://images.unsplash.com/photo-1506126613408-eca07ce68773?auto=format&fit=crop&w=400&q=80" },
+        { title: "Morning Gratitude Meditation", type: "Meditations", duration: "15 min", image: "https://images.unsplash.com/photo-1528715471579-d1bcf0ba5e83?auto=format&fit=crop&w=400&q=80" },
         { title: "Daily Ayurvedic Rituals", type: "Articles", duration: "5 min read", image: "https://images.unsplash.com/photo-1512290923902-8a9f81dc206e?auto=format&fit=crop&w=400&q=80" },
         { title: "Essential Upanishads", type: "Scriptures", duration: "E-book", image: "https://images.unsplash.com/photo-1456513080510-7bf3a84b82f8?auto=format&fit=crop&w=400&q=80" },
     ];
@@ -72,7 +72,7 @@ export default function LibraryPage() {
                             display: 'flex',
                             flexDirection: 'column'
                         }}>
-                            <div style={{ height: '160px' }}>
+                            <div style={{ height: '160px', backgroundColor: 'var(--background)' }}>
                                 <img src={res.image} alt={res.title} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
                             </div>
                             <div style={{ padding: '1.5rem', flexGrow: 1 }}>

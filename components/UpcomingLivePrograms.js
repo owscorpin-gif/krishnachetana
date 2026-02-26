@@ -12,7 +12,7 @@ export default function UpcomingLivePrograms() {
             date: "Oct 15, 2025",
             time: "10:00 AM EST",
             guru: "Swami Vidyananda",
-            image: "https://images.unsplash.com/photo-1545062990-4a95e8e4b787?auto=format&fit=crop&w=400&q=80",
+            image: "https://images.unsplash.com/photo-1544178170-c97216335f6a?auto=format&fit=crop&w=400&q=80",
         },
         {
             id: 2,
@@ -20,7 +20,7 @@ export default function UpcomingLivePrograms() {
             date: "Nov 02, 2025",
             time: "06:00 AM EST",
             guru: "Acharya Devi",
-            image: "https://images.unsplash.com/photo-1506126613408-eca07ce68773?auto=format&fit=crop&w=400&q=80",
+            image: "https://images.unsplash.com/photo-1528715471579-d1bcf0ba5e83?auto=format&fit=crop&w=400&q=80",
         },
         {
             id: 3,
@@ -57,7 +57,7 @@ export default function UpcomingLivePrograms() {
                                 boxShadow: '0 4px 15px rgba(0, 0, 0, 0.05)'
                             }}
                         >
-                            <div style={{ width: '120px', flexShrink: 0 }}>
+                            <div style={{ width: '120px', flexShrink: 0, backgroundColor: 'var(--background)' }}>
                                 <img
                                     src={event.image}
                                     alt={event.title}

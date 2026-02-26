@@ -46,7 +46,7 @@ export default function TeacherHighlights() {
                                 margin: '0 auto 1.5rem auto',
                                 borderRadius: '50%',
                                 overflow: 'hidden',
-                                border: '4px solid var(--ivory)',
+                                backgroundColor: 'var(--ivory)',
                                 boxShadow: '0 10px 25px rgba(212, 168, 67, 0.15)'
                             }}>
                                 <img

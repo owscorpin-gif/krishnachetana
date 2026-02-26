@@ -19,7 +19,7 @@ export default function CourseCard({ course }) {
                 flexDirection: 'column'
             }}
         >
-            <div style={{ position: 'relative', height: '200px' }}>
+            <div style={{ position: 'relative', height: '200px', backgroundColor: 'var(--background)' }}>
                 <img
                     src={course.image}
                     alt={course.title}
