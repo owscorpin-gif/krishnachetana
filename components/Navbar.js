@@ -41,7 +41,7 @@ export default function Navbar() {
         >
             <div className="container" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                 {/* Logo */}
-                <Link href="/" style={{ textDecoration: 'none', display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+                <Link href="/" style={{ textDecoration: 'none', display: 'flex', alignItems: 'center', gap: '0.75rem', zIndex: 100 }}>
                     <div style={{
                         width: '40px',
                         height: '40px',
@@ -67,7 +67,7 @@ export default function Navbar() {
                 </Link>
 
                 {/* Desktop Links */}
-                <div style={{ display: 'flex', gap: '2rem', alignItems: 'center' }} className="desktop-links">
+                <div className="desktop-links" style={{ display: 'flex', gap: '2rem', alignItems: 'center' }}>
                     {navLinks.map((link) => (
                         <Link
                             key={link.name}
@@ -125,28 +125,146 @@ export default function Navbar() {
                     )}
                 </div>
 
-                {/* Mobile Toggle */}
-                <div
-                    style={{ cursor: 'pointer', display: 'none' }}
-                    className="mobile-toggle"
-                    onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
-                >
-                    {/* Simple Hamburger icon would go here */}
-                    Menu
+                {/* Mobile Toggle & Actions */}
+                <div className="mobile-only-header" style={{ display: 'none', alignItems: 'center', gap: '1rem' }}>
+                    <button
+                        onClick={toggleTheme}
+                        style={{
+                            background: 'none',
+                            border: '1px solid var(--border)',
+                            padding: '6px',
+                            borderRadius: '50%',
+                            cursor: 'pointer',
+                            fontSize: '1rem',
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            color: 'var(--foreground)'
+                        }}
+                    >
+                        {theme === "light" ? "🌙" : "☀️"}
+                    </button>
+                    <div
+                        style={{ cursor: 'pointer', width: '30px', height: '20px', display: 'flex', flexDirection: 'column', justifyContent: 'space-between', zIndex: 101 }}
+                        onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
+                    >
+                        <motion.span animate={{ rotate: isMobileMenuOpen ? 45 : 0, y: isMobileMenuOpen ? 9 : 0 }} style={{ height: '2px', backgroundColor: 'var(--foreground)', width: '100%', borderRadius: '2px' }} />
+                        <motion.span animate={{ opacity: isMobileMenuOpen ? 0 : 1 }} style={{ height: '2px', backgroundColor: 'var(--foreground)', width: '100%', borderRadius: '2px' }} />
+                        <motion.span animate={{ rotate: isMobileMenuOpen ? -45 : 0, y: isMobileMenuOpen ? -9 : 0 }} style={{ height: '2px', backgroundColor: 'var(--foreground)', width: '100%', borderRadius: '2px' }} />
+                    </div>
                 </div>
             </div>
+
+            {/* Mobile Menu Drawer */}
+            <AnimatePresence>
+                {isMobileMenuOpen && (
+                    <>
+                        <motion.div
+                            initial={{ opacity: 0 }}
+                            animate={{ opacity: 1 }}
+                            exit={{ opacity: 0 }}
+                            onClick={() => setIsMobileMenuOpen(false)}
+                            style={{
+                                position: 'fixed',
+                                top: 0,
+                                left: 0,
+                                right: 0,
+                                bottom: 0,
+                                backgroundColor: 'rgba(0,0,0,0.5)',
+                                backdropFilter: 'blur(4px)',
+                                zIndex: 90
+                            }}
+                        />
+                        <motion.div
+                            initial={{ x: '100%' }}
+                            animate={{ x: 0 }}
+                            exit={{ x: '100%' }}
+                            transition={{ type: 'spring', damping: 25, stiffness: 200 }}
+                            style={{
+                                position: 'fixed',
+                                top: 0,
+                                right: 0,
+                                width: '280px',
+                                height: '100vh',
+                                backgroundColor: 'var(--nav-bg)',
+                                color: 'var(--foreground)',
+                                padding: '80px 2rem 2rem',
+                                zIndex: 99,
+                                borderLeft: '1px solid var(--border)',
+                                display: 'flex',
+                                flexDirection: 'column',
+                                gap: '2rem'
+                            }}
+                        >
+                            <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
+                                {navLinks.map((link) => (
+                                    <Link
+                                        key={link.name}
+                                        href={link.href}
+                                        onClick={() => setIsMobileMenuOpen(false)}
+                                        style={{
+                                            fontSize: '1.2rem',
+                                            fontWeight: '600',
+                                            color: 'var(--foreground)',
+                                            textDecoration: 'none'
+                                        }}
+                                    >
+                                        {link.name}
+                                    </Link>
+                                ))}
+                            </div>
+
+                            <hr style={{ border: 'none', borderTop: '1px solid var(--border)', margin: '0' }} />
+
+                            <div style={{ marginTop: 'auto' }}>
+                                {user ? (
+                                    <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
+                                        <Link
+                                            href={user.role === 'admin' ? '/admin/dashboard' : '/dashboard'}
+                                            onClick={() => setIsMobileMenuOpen(false)}
+                                            style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}
+                                        >
+                                            <img src={user.avatar} alt={user.name} style={{ width: '40px', height: '40px', borderRadius: '50%', border: '2px solid var(--gold)', backgroundColor: 'var(--ivory)' }} />
+                                            <div>
+                                                <div style={{ fontWeight: '700', fontSize: '1rem' }}>{user.name}</div>
+                                                <div style={{ fontSize: '0.8rem', opacity: 0.6 }}>{user.email}</div>
+                                            </div>
+                                        </Link>
+                                        <Button variant="outline" onClick={() => { logout(); setIsMobileMenuOpen(false); }} style={{ width: '100%' }}>
+                                            Sign Out
+                                        </Button>
+                                    </div>
+                                ) : (
+                                    <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+                                        <Link href="/login" onClick={() => setIsMobileMenuOpen(false)}>
+                                            <Button variant="outline" style={{ width: '100%' }}>Sign In</Button>
+                                        </Link>
+                                        <Link href="/signup" onClick={() => setIsMobileMenuOpen(false)}>
+                                            <Button variant="primary" style={{ width: '100%' }}>Join Now</Button>
+                                        </Link>
+                                    </div>
+                                )}
+                            </div>
+                        </motion.div>
+                    </>
+                )}
+            </AnimatePresence>
 
             <style jsx>{`
         .hover-opacity:hover {
           opacity: 1 !important;
           color: var(--saffron) !important;
         }
-        @media (max-width: 1024px) {
+        .hover-opacity:hover {
+          opacity: 1 !important;
+          color: var(--saffron) !important;
+        }
+        @media (max-width: 1100px) {
           .desktop-links {
             display: none !important;
           }
-          .mobile-toggle {
-            display: block !important;
+          .mobile-only-header {
+            display: flex !important;
           }
         }
       `}</style>
