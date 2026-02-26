@@ -1,3 +1,5 @@
+"use client";
+
 export default function SectionHeading({ title, subtitle, centered = true }) {
     return (
         <div style={{
