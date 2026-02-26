@@ -1,0 +1,111 @@
+"use client";
+
+import SectionHeading from "@/components/SectionHeading";
+import { teachers } from "@/data/teachers";
+import { Button } from "@/components/Button";
+import Link from "next/link";
+import { motion } from "framer-motion";
+
+export default function TeachersPage() {
+    return (
+        <main style={{ paddingTop: 'calc(var(--nav-height) + 40px)', minHeight: '80vh' }}>
+            <div className="container">
+                <SectionHeading
+                    subtitle="Our Lineage"
+                    title="Guided by Wisdom Keepers"
+                />
+
+                <div style={{
+                    display: 'grid',
+                    gridTemplateColumns: 'repeat(auto-fill, minmax(300px, 1fr))',
+                    gap: '3rem',
+                    marginBottom: '5rem'
+                }}>
+                    {teachers.map((teacher, index) => (
+                        <motion.div
+                            key={teacher.id}
+                            initial={{ opacity: 0, y: 20 }}
+                            animate={{ opacity: 1, y: 0 }}
+                            transition={{ duration: 0.5, delay: index * 0.1 }}
+                            style={{
+                                backgroundColor: 'var(--card-bg)',
+                                borderRadius: '30px',
+                                overflow: 'hidden',
+                                border: '1px solid var(--border)',
+                                textAlign: 'center',
+                                padding: '2.5rem 1.5rem',
+                                display: 'flex',
+                                flexDirection: 'column'
+                            }}
+                        >
+                            <div style={{
+                                width: '180px',
+                                height: '180px',
+                                margin: '0 auto 1.5rem auto',
+                                borderRadius: '50%',
+                                overflow: 'hidden',
+                                border: '4px solid var(--ivory)',
+                                boxShadow: '0 10px 25px rgba(212, 168, 67, 0.15)'
+                            }}>
+                                <img
+                                    src={teacher.image}
+                                    alt={teacher.name}
+                                    style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                                />
+                            </div>
+
+                            <h3 style={{
+                                fontFamily: 'var(--font-serif)',
+                                fontSize: '1.6rem',
+                                marginBottom: '0.5rem',
+                                color: 'var(--maroon)'
+                            }}>
+                                {teacher.name}
+                            </h3>
+
+                            <span style={{
+                                display: 'block',
+                                color: 'var(--sandalwood)',
+                                fontWeight: '600',
+                                fontSize: '0.9rem',
+                                marginBottom: '1rem',
+                                textTransform: 'uppercase',
+                                letterSpacing: '0.05rem'
+                            }}>
+                                {teacher.specialty}
+                            </span>
+
+                            <p style={{
+                                fontSize: '1rem',
+                                color: 'var(--foreground)',
+                                opacity: 0.7,
+                                marginBottom: '2rem',
+                                lineHeight: '1.6',
+                                flexGrow: 1
+                            }}>
+                                {teacher.bio}
+                            </p>
+
+                            <div style={{
+                                display: 'flex',
+                                justifyContent: 'center',
+                                gap: '1rem',
+                                marginBottom: '2rem',
+                                fontSize: '0.9rem',
+                                color: 'var(--sandalwood)'
+                            }}>
+                                <span><strong>{teacher.courseCount}</strong> Courses</span>
+                                <span>•</span>
+                                <span>⭐ 5.0 Rating</span>
+                            </div>
+
+                            <Link href={`/teachers/${teacher.slug}`}>
+                                <Button variant="outline" style={{ width: '100%' }}>View Full Profile</Button>
+                            </Link>
+                        </motion.div>
+                    ))}
+                </div>
+            </div>
+        </main>
+    );
+}
