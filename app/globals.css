@@ -22,12 +22,12 @@
 }
 
 [data-theme='dark'] {
-  --background: #2D241E;
-  /* Warm deep brown */
+  --background: #1C1512;
   --foreground: #F5EFEB;
-  --card-bg: #3D3129;
-  --border: rgba(212, 168, 67, 0.1);
-  --ivory: #2D241E;
+  --card-bg: #2D241E;
+  --border: rgba(212, 168, 67, 0.25);
+  --ivory: #1C1512;
+  --saffron-light: #FF9E5E;
 }
 
 html,
