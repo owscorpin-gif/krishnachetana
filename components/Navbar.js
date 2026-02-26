@@ -30,10 +30,11 @@ export default function Navbar() {
 
     return (
         <nav
-            className={`fixed top-0 left-0 right-0 z-50 transition-all duration-300 ${isScrolled ? "bg-white/90 backdrop-blur-md shadow-md py-3" : "bg-transparent py-5"
+            className={`fixed top-0 left-0 right-0 z-50 transition-all duration-300 ${isScrolled ? "backdrop-blur-md shadow-md py-3" : "bg-transparent py-5"
                 }`}
             style={{
-                backgroundColor: isScrolled ? 'rgba(255, 255, 255, 0.9)' : 'transparent',
+                backgroundColor: isScrolled ? 'var(--nav-bg, rgba(255, 255, 255, 0.9))' : 'transparent',
+                borderBottom: isScrolled ? '1px solid var(--border)' : 'none'
             }}
         >
             <div className="container" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>

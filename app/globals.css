@@ -12,6 +12,7 @@
   --background: var(--ivory);
   --foreground: #4A3F35;
   --card-bg: #FFFFFF;
+  --nav-bg: rgba(254, 253, 251, 0.9);
   --border: rgba(193, 154, 107, 0.15);
 
   /* Typography */
@@ -25,6 +26,7 @@
   --background: #1C1512;
   --foreground: #F5EFEB;
   --card-bg: #2D241E;
+  --nav-bg: rgba(28, 21, 18, 0.9);
   --border: rgba(212, 168, 67, 0.25);
   --ivory: #1C1512;
   --saffron-light: #FF9E5E;
