@@ -1,18 +1,18 @@
 :root {
-  /* Spiritual Palette */
-  --saffron: #FF6B00;
-  --saffron-light: #FF9E5E;
+  /* Spiritual Palette - Refined Light Touch */
+  --saffron: #F9A465;
+  --saffron-light: #FFCBA4;
   --sandalwood: #C19A6B;
-  --gold: #D4A843;
-  --maroon: #5B0E2D;
-  --teal: #1A535C;
-  --ivory: #FDFBF7;
+  --gold: #D4B77C;
+  --maroon: #7D4F50;
+  --teal: #8FA79B;
+  --ivory: #FEFDFB;
 
   /* System Colors */
   --background: var(--ivory);
-  --foreground: #2D241E;
+  --foreground: #4A3F35;
   --card-bg: #FFFFFF;
-  --border: rgba(193, 154, 107, 0.2);
+  --border: rgba(193, 154, 107, 0.15);
 
   /* Typography */
   --font-serif: 'Playfair Display', serif;
@@ -22,11 +22,12 @@
 }
 
 [data-theme='dark'] {
-  --background: #120D0A;
+  --background: #2D241E;
+  /* Warm deep brown */
   --foreground: #F5EFEB;
-  --card-bg: #1C1512;
-  --border: rgba(212, 168, 67, 0.15);
-  --ivory: #120D0A;
+  --card-bg: #3D3129;
+  --border: rgba(212, 168, 67, 0.1);
+  --ivory: #2D241E;
 }
 
 html,
