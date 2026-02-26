@@ -103,9 +103,21 @@ h6 {
 
 /* Sacred Geometry Pattern (Subtle) */
 .pattern-bg {
+  position: relative;
+}
+
+.pattern-bg::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
   background-image: radial-gradient(var(--sandalwood) 0.5px, transparent 0.5px);
   background-size: 24px 24px;
   opacity: 0.1;
+  z-index: -1;
+  pointer-events: none;
 }
 
 /* Smooth Transitions */
