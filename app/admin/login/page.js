@@ -1,29 +1,45 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useAuth } from "@/components/AuthContext";
 import { Button } from "@/components/Button";
 import { motion } from "framer-motion";
+import { useRouter } from "next/navigation";
 
 export default function AdminLoginPage() {
-    const [loginId, setLoginId] = useState("");
+    const [email, setEmail] = useState("");
     const [password, setPassword] = useState("");
     const [error, setError] = useState("");
-    const [isOneTimeCodeUsed, setIsOneTimeCodeUsed] = useState(false);
-    const { login } = useAuth();
+    const [isLoading, setIsLoading] = useState(false);
+    const { login, user, isAdmin } = useAuth();
+    const router = useRouter();
 
-    const handleSubmit = (e) => {
+    // If already an admin, go to dashboard
+    useEffect(() => {
+        if (user && isAdmin) {
+            router.push("/admin/dashboard");
+        }
+    }, [user, isAdmin, router]);
+
+    const handleSubmit = async (e) => {
         e.preventDefault();
+        setError("");
+        setIsLoading(true);
 
-        // Custom Admin Logic: Unique one-time feel credentials
-        // In a real app, these would be checked against a database or environment variables
-        const ADMIN_ID = "KC_ADMIN_2026";
-        const ADMIN_PASS = "KrishnaChetana_Core_99";
+        try {
+            // Login with standard Supabase creds
+            const { data } = await login(email, password, null);
 
-        if (loginId === ADMIN_ID && password === ADMIN_PASS) {
-            login(loginId, password, "admin");
-        } else {
-            setError("Invalid credentials. Please contact the core team.");
+            // Check if this user is actually an admin
+            if (data?.user?.user_metadata?.is_admin !== true) {
+                setError("Access Denied: Your account does not have Admin privileges. Please check Supabase metadata.");
+            } else {
+                router.push("/admin/dashboard");
+            }
+        } catch (err) {
+            setError(err.message || "Invalid credentials. Please contact the core team.");
+        } finally {
+            setIsLoading(false);
         }
     };
 
@@ -58,7 +74,7 @@ export default function AdminLoginPage() {
 
                     <h1 style={{ fontSize: '1.5rem', marginBottom: '0.5rem', color: 'var(--gold)' }}>Admin Gateway</h1>
                     <p style={{ color: 'rgba(255,255,255,0.6)', marginBottom: '2.5rem', fontSize: '0.85rem' }}>
-                        Unauthorized access is strictly prohibited.
+                        Provide primary master credentials to proceed.
                     </p>
 
                     {error && (
@@ -77,12 +93,12 @@ export default function AdminLoginPage() {
 
                     <form onSubmit={handleSubmit} style={{ textAlign: 'left' }}>
                         <div style={{ marginBottom: '1.5rem' }}>
-                            <label style={{ display: 'block', marginBottom: '0.5rem', fontSize: '0.8rem', textTransform: 'uppercase', letterSpacing: '0.05rem', opacity: 0.7 }}>Unique Login ID</label>
+                            <label style={{ display: 'block', marginBottom: '0.5rem', fontSize: '0.8rem', textTransform: 'uppercase', letterSpacing: '0.05rem', opacity: 0.7 }}>Admin Email</label>
                             <input
-                                type="text"
+                                type="email"
                                 required
-                                value={loginId}
-                                onChange={(e) => setLoginId(e.target.value)}
+                                value={email}
+                                onChange={(e) => setEmail(e.target.value)}
                                 style={{
                                     width: '100%',
                                     padding: '0.8rem 1rem',
@@ -92,7 +108,8 @@ export default function AdminLoginPage() {
                                     color: 'white',
                                     outline: 'none'
                                 }}
-                                placeholder="••••••••••••"
+                                placeholder="admin@krishnachetana.in"
+                                disabled={isLoading}
                             />
                         </div>
 
@@ -113,17 +130,18 @@ export default function AdminLoginPage() {
                                     outline: 'none'
                                 }}
                                 placeholder="••••••••"
+                                disabled={isLoading}
                             />
                         </div>
 
-                        <Button variant="primary" style={{ width: '100%', backgroundColor: 'var(--gold)', color: '#120D0A' }}>
-                            Authorize & Enter
+                        <Button type="submit" variant="primary" style={{ width: '100%', backgroundColor: 'var(--gold)', color: '#120D0A' }} disabled={isLoading}>
+                            {isLoading ? "Authenticating..." : "Authorize & Enter"}
                         </Button>
                     </form>
                 </motion.div>
 
                 <p style={{ textAlign: 'center', marginTop: '2rem', fontSize: '0.75rem', color: 'rgba(255,255,255,0.3)', fontStyle: 'italic' }}>
-                    Note: Admin credentials are one-time use per session.
+                    Access restricted to core members with "is_admin" metadata.
                 </p>
             </div>
         </main>

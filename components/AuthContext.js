@@ -38,7 +38,7 @@ export const AuthProvider = ({ children }) => {
         };
     }, []);
 
-    const login = async (email, password) => {
+    const login = async (email, password, redirectPath = "/dashboard") => {
         const { data, error } = await supabase.auth.signInWithPassword({
             email,
             password,
@@ -46,8 +46,9 @@ export const AuthProvider = ({ children }) => {
 
         if (error) throw error;
 
-        // Navigation is handled by auth state listener or explicitly
-        router.push("/dashboard");
+        if (redirectPath) {
+            router.push(redirectPath);
+        }
         return { data, error };
     };
 
@@ -81,7 +82,7 @@ export const AuthProvider = ({ children }) => {
         router.push("/");
     };
 
-    const isAdmin = user?.user_metadata?.is_admin === true;
+    const isAdmin = !!(user?.user_metadata?.is_admin === true);
 
     return (
         <AuthContext.Provider value={{ user, isAdmin, isLoading, login, signup, logout }}>

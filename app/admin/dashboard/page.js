@@ -49,10 +49,20 @@ export default function AdminDashboardPage() {
         }
     };
 
-    if (authLoading || !isAdmin) {
+    if (authLoading) {
         return (
             <div style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', backgroundColor: 'var(--background)' }}>
                 <p>Establishing Sacred Connection...</p>
+            </div>
+        );
+    }
+
+    if (!isAdmin) {
+        return (
+            <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', backgroundColor: 'var(--background)', gap: '1rem' }}>
+                <h2 style={{ color: 'var(--maroon)' }}>Access Denied</h2>
+                <p>You do not have administrative privileges.</p>
+                <Button onClick={() => router.push("/login")}>Go to Standard Login</Button>
             </div>
         );
     }
