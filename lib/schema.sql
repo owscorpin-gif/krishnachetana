@@ -1,7 +1,7 @@
 -- Database Schema for Course Video Delivery & Progress Unlock System
 
 -- Categories Table
-CREATE TABLE categories (
+CREATE TABLE IF NOT EXISTS categories (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
     name TEXT UNIQUE NOT NULL,
     slug TEXT UNIQUE NOT NULL,

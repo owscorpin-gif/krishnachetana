@@ -38,3 +38,13 @@ CREATE POLICY "Users can see their own progress" ON user_progress FOR SELECT USI
 CREATE POLICY "Users can update their own progress" ON user_progress FOR ALL USING (auth.uid() = user_id);
 CREATE POLICY "Users can see their own results" ON quiz_results FOR SELECT USING (auth.uid() = user_id);
 CREATE POLICY "Users can update their own results" ON quiz_results FOR ALL USING (auth.uid() = user_id);
+
+---
+--- 🛠️ HELPER: MAKE YOURSELF AN ADMIN 🛠️
+--- Run this if you cannot edit metadata in the UI. 
+--- Replace 'your-email@example.com' with your account email.
+---
+-- UPDATE auth.users 
+-- SET raw_user_meta_data = 
+--   COALESCE(raw_user_meta_data, '{}'::jsonb) || '{"is_admin": true}'::jsonb
+-- WHERE email = 'your-email@example.com';
