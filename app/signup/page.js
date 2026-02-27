@@ -12,6 +12,7 @@ export default function SignupPage() {
     const [password, setPassword] = useState("");
     const [error, setError] = useState(null);
     const [isLoading, setIsLoading] = useState(false);
+    const [confirmationSent, setConfirmationSent] = useState(false);
     const { signup } = useAuth();
 
     const handleSubmit = async (e) => {
@@ -20,13 +21,48 @@ export default function SignupPage() {
         setIsLoading(true);
 
         try {
-            await signup(name, email, password);
+            const result = await signup(name, email, password);
+            if (result?.confirmationRequired) {
+                setConfirmationSent(true);
+            }
         } catch (err) {
             setError(err.message || "Failed to create account. Please try again.");
         } finally {
             setIsLoading(false);
         }
     };
+
+    if (confirmationSent) {
+        return (
+            <main className="section-padding spiritual-gradient" style={{ minHeight: '90vh', display: 'flex', alignItems: 'center' }}>
+                <div className="container" style={{ maxWidth: '450px' }}>
+                    <motion.div
+                        initial={{ opacity: 0, y: 20 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        style={{
+                            backgroundColor: 'var(--card-bg)',
+                            padding: '3rem 2.5rem',
+                            borderRadius: '30px',
+                            boxShadow: '0 20px 50px rgba(0,0,0,0.05)',
+                            border: '1px solid var(--border)',
+                            textAlign: 'center'
+                        }}
+                    >
+                        <div style={{ fontSize: '3rem', marginBottom: '1rem' }}>📬</div>
+                        <h1 style={{ marginBottom: '1rem', color: 'var(--maroon)' }}>Check Your Inbox!</h1>
+                        <p style={{ color: 'var(--sandalwood)', fontSize: '1rem', lineHeight: '1.7', marginBottom: '2rem' }}>
+                            We've sent a confirmation link to <strong>{email}</strong>. Please click it to activate your account and begin your spiritual journey.
+                        </p>
+                        <Link href="/login">
+                            <Button variant="primary" style={{ width: '100%' }}>
+                                Go to Sign In
+                            </Button>
+                        </Link>
+                    </motion.div>
+                </div>
+            </main>
+        );
+    }
 
     return (
         <main className="section-padding spiritual-gradient" style={{ minHeight: '90vh', display: 'flex', alignItems: 'center' }}>
@@ -109,6 +145,7 @@ export default function SignupPage() {
                             <input
                                 type="password"
                                 required
+                                minLength={6}
                                 value={password}
                                 onChange={(e) => setPassword(e.target.value)}
                                 style={{
@@ -119,13 +156,13 @@ export default function SignupPage() {
                                     backgroundColor: 'var(--background)',
                                     color: 'var(--foreground)'
                                 }}
-                                placeholder="••••••••"
+                                placeholder="Min. 6 characters"
                                 disabled={isLoading}
                             />
                         </div>
 
-                        <Button variant="primary" style={{ width: '100%', marginBottom: '1.5rem' }} disabled={isLoading}>
-                            {isLoading ? "creating Account..." : "Sign Up"}
+                        <Button type="submit" variant="primary" style={{ width: '100%', marginBottom: '1.5rem' }} disabled={isLoading}>
+                            {isLoading ? "Creating Account..." : "Sign Up"}
                         </Button>
                     </form>
 

@@ -105,9 +105,15 @@ export default function Navbar() {
 
                     {user ? (
                         <div style={{ display: 'flex', alignItems: 'center', gap: '1.5rem' }}>
-                            <Link href={user.role === 'admin' ? '/admin/dashboard' : '/dashboard'} style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                                <img src={user.avatar} alt={user.name} style={{ width: '32px', height: '32px', borderRadius: '50%', border: '2px solid var(--gold)', backgroundColor: 'var(--ivory)' }} />
-                                <span style={{ color: 'var(--foreground)', fontSize: '0.9rem', fontWeight: '600' }}>{user.name.split(' ')[0]}</span>
+                            <Link href="/dashboard" style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                                <img
+                                    src={user.user_metadata?.avatar_url || `https://api.dicebear.com/7.x/avataaars/svg?seed=${user.email}`}
+                                    alt={user.user_metadata?.full_name || user.email}
+                                    style={{ width: '32px', height: '32px', borderRadius: '50%', border: '2px solid var(--gold)', backgroundColor: 'var(--ivory)' }}
+                                />
+                                <span style={{ color: 'var(--foreground)', fontSize: '0.9rem', fontWeight: '600' }}>
+                                    {(user.user_metadata?.full_name || user.email || '').split(' ')[0]}
+                                </span>
                             </Link>
                             <button onClick={logout} style={{ background: 'none', border: 'none', color: 'var(--saffron)', fontSize: '0.85rem', cursor: 'pointer', fontWeight: '600' }}>
                                 Sign Out
@@ -220,13 +226,17 @@ export default function Navbar() {
                                 {user ? (
                                     <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
                                         <Link
-                                            href={user.role === 'admin' ? '/admin/dashboard' : '/dashboard'}
+                                            href="/dashboard"
                                             onClick={() => setIsMobileMenuOpen(false)}
                                             style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}
                                         >
-                                            <img src={user.avatar} alt={user.name} style={{ width: '40px', height: '40px', borderRadius: '50%', border: '2px solid var(--gold)', backgroundColor: 'var(--ivory)' }} />
+                                            <img
+                                                src={user.user_metadata?.avatar_url || `https://api.dicebear.com/7.x/avataaars/svg?seed=${user.email}`}
+                                                alt={user.user_metadata?.full_name || user.email}
+                                                style={{ width: '40px', height: '40px', borderRadius: '50%', border: '2px solid var(--gold)', backgroundColor: 'var(--ivory)' }}
+                                            />
                                             <div>
-                                                <div style={{ fontWeight: '700', fontSize: '1rem' }}>{user.name}</div>
+                                                <div style={{ fontWeight: '700', fontSize: '1rem' }}>{user.user_metadata?.full_name || user.email}</div>
                                                 <div style={{ fontSize: '0.8rem', opacity: 0.6 }}>{user.email}</div>
                                             </div>
                                         </Link>

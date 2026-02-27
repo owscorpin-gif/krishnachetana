@@ -65,8 +65,13 @@ export const AuthProvider = ({ children }) => {
 
         if (error) throw error;
 
+        // If session is null, Supabase requires email confirmation
+        if (!data.session) {
+            return { confirmationRequired: true };
+        }
+
         router.push("/dashboard");
-        return { data, error };
+        return { confirmationRequired: false };
     };
 
     const logout = async () => {

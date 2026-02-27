@@ -106,7 +106,7 @@ export default function LoginPage() {
                             />
                         </div>
 
-                        <Button variant="primary" style={{ width: '100%', marginBottom: '1.5rem' }} disabled={isLoading}>
+                        <Button type="submit" variant="primary" style={{ width: '100%', marginBottom: '1.5rem' }} disabled={isLoading}>
                             {isLoading ? "Signing In..." : "Sign In"}
                         </Button>
                     </form>
