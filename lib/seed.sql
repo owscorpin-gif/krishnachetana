@@ -1,7 +1,17 @@
 -- Seed Data for Course Video Delivery System
 
+-- 0. Insert Sample Categories
+INSERT INTO categories (id, name, slug, description, icon)
+VALUES (
+    'c1eebc99-9c0b-4ef8-bb6d-6bb9bd380a01',
+    'Philosophy',
+    'philosophy',
+    'Courses covering ancient Vedic philosophical systems.',
+    '🕉️'
+) ON CONFLICT (slug) DO NOTHING;
+
 -- 1. Insert Sample Course
-INSERT INTO courses (id, title, slug, description, course_type, unlock_mode, category, teacher, image_url, price, rating)
+INSERT INTO courses (id, title, slug, description, course_type, unlock_mode, category_id, teacher, image_url, price, rating)
 VALUES (
     'a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11',
     'Introduction to Vedic Philosophy',
@@ -9,7 +19,7 @@ VALUES (
     'Explore the foundational concepts of the Vedas and their relevance in modern life.',
     'free',
     'progressive',
-    'Philosophy',
+    'c1eebc99-9c0b-4ef8-bb6d-6bb9bd380a01',
     'Atmananda Das',
     'https://images.unsplash.com/photo-1545062990-4a95e8e4b787?auto=format&fit=crop&w=800&q=80',
     'Free',

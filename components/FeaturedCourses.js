@@ -1,14 +1,32 @@
 "use client";
 
+import { useState, useEffect } from "react";
 import SectionHeading from "./SectionHeading";
 import CourseCard from "./CourseCard";
-import { courses } from "@/data/courses";
+import { publicApi } from "@/lib/publicApi";
 import { Button } from "./Button";
 import Link from "next/link";
 
 export default function FeaturedCourses() {
-    // Show first 3 courses as featured
-    const featuredCourses = courses.slice(0, 3);
+    const [courses, setCourses] = useState([]);
+    const [isLoading, setIsLoading] = useState(true);
+
+    useEffect(() => {
+        loadFeaturedCourses();
+    }, []);
+
+    const loadFeaturedCourses = async () => {
+        setIsLoading(true);
+        try {
+            const data = await publicApi.getCourses();
+            // Show first 3 courses as featured
+            setCourses(data.slice(0, 3));
+        } catch (err) {
+            console.error("Error loading featured courses:", err);
+        } finally {
+            setIsLoading(false);
+        }
+    };
 
     return (
         <section className="section-padding spiritual-gradient">
@@ -24,9 +42,19 @@ export default function FeaturedCourses() {
                     gap: '2.5rem',
                     marginBottom: '4rem'
                 }}>
-                    {featuredCourses.map((course) => (
-                        <CourseCard key={course.id} course={course} />
-                    ))}
+                    {isLoading ? (
+                        <p style={{ textAlign: 'center', gridColumn: '1/-1', opacity: 0.5 }}>Loading featured courses...</p>
+                    ) : courses.length > 0 ? (
+                        courses.map((course) => (
+                            <CourseCard key={course.id} course={{
+                                ...course,
+                                image: course.image_url,
+                                category: course.categories?.name
+                            }} />
+                        ))
+                    ) : (
+                        <p style={{ textAlign: 'center', gridColumn: '1/-1', opacity: 0.5 }}>No courses available.</p>
+                    )}
                 </div>
 
                 <div style={{ display: 'flex', justifyContent: 'center' }}>

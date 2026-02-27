@@ -1,5 +1,15 @@
 -- Database Schema for Course Video Delivery & Progress Unlock System
 
+-- Categories Table
+CREATE TABLE categories (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    name TEXT UNIQUE NOT NULL,
+    slug TEXT UNIQUE NOT NULL,
+    description TEXT,
+    icon TEXT,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
+);
+
 -- Courses Table
 CREATE TABLE courses (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
@@ -8,7 +18,7 @@ CREATE TABLE courses (
     description TEXT,
     course_type TEXT CHECK (course_type IN ('free', 'paid')) DEFAULT 'free',
     unlock_mode TEXT CHECK (unlock_mode IN ('open', 'progressive')) DEFAULT 'open',
-    category TEXT,
+    category_id UUID REFERENCES categories(id) ON DELETE SET NULL,
     teacher TEXT,
     image_url TEXT,
     price TEXT,

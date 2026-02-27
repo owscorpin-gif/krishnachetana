@@ -81,8 +81,10 @@ export const AuthProvider = ({ children }) => {
         router.push("/");
     };
 
+    const isAdmin = user?.user_metadata?.is_admin === true;
+
     return (
-        <AuthContext.Provider value={{ user, isLoading, login, signup, logout }}>
+        <AuthContext.Provider value={{ user, isAdmin, isLoading, login, signup, logout }}>
             {children}
         </AuthContext.Provider>
     );

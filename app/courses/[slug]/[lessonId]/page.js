@@ -1,36 +1,51 @@
 "use client";
 
 import { use, useState, useEffect } from "react";
-import { courses } from "@/data/courses";
 import YouTubePlayer from "@/components/YouTubePlayer";
 import LessonSidebar from "@/components/LessonSidebar";
 import QuizComponent from "@/components/QuizComponent";
 import Link from "next/link";
 import { Button } from "@/components/Button";
 import { useAuth } from "@/components/AuthContext";
+import { publicApi } from "@/lib/publicApi";
+
+// Helper to extract YouTube ID
+const getYoutubeId = (url) => {
+    if (!url) return null;
+    const regExp = /^.*(youtu.be\/|v\/|u\/\w\/|embed\/|watch\?v=|\&v=)([^#\&\?]*).*/;
+    const match = url.match(regExp);
+    return (match && match[2].length === 11) ? match[2] : null;
+};
 
 export default function LessonPage({ params }) {
     const resolvedParams = use(params);
     const { slug, lessonId } = resolvedParams;
     const { user } = useAuth();
 
+    const [lessonData, setLessonData] = useState(null);
     const [progress, setProgress] = useState({});
     const [isLoading, setIsLoading] = useState(true);
 
-    const course = courses.find((c) => c.slug === slug);
-    const lessons = course?.lessons || [];
-    const currentLesson = lessons.find((l) => l.id === lessonId);
-    const currentIndex = lessons.findIndex((l) => l.id === lessonId);
-    const nextLesson = lessons[currentIndex + 1];
-
     useEffect(() => {
-        // Load progress from localStorage for now
+        loadLesson();
+        // Load progress from localStorage for now (will sync with DB later if needed)
         const storedProgress = localStorage.getItem(`progress_${slug}`);
         if (storedProgress) {
             setProgress(JSON.parse(storedProgress));
         }
-        setIsLoading(false);
-    }, [slug]);
+    }, [slug, lessonId]);
+
+    const loadLesson = async () => {
+        setIsLoading(true);
+        try {
+            const data = await publicApi.getLessonByCourseAndLessonSlug(slug, lessonId);
+            setLessonData(data);
+        } catch (err) {
+            console.error(err);
+        } finally {
+            setIsLoading(false);
+        }
+    };
 
     const updateProgress = (percentage, currentTime) => {
         const newProgress = {
@@ -73,14 +88,26 @@ export default function LessonPage({ params }) {
         localStorage.setItem(`progress_${slug}`, JSON.stringify(newProgress));
     };
 
-    if (!course || !currentLesson) {
+    if (isLoading) {
         return (
             <div className="container" style={{ paddingTop: '150px', textAlign: 'center' }}>
-                <h2>Lesson not found</h2>
-                <Link href="/courses">Back to courses</Link>
+                <p>Loading lesson content...</p>
             </div>
         );
     }
+
+    if (!lessonData || !lessonData.currentLesson) {
+        return (
+            <div className="container" style={{ paddingTop: '150px', textAlign: 'center' }}>
+                <h2>Lesson not found</h2>
+                <Link href="/courses" style={{ color: 'var(--saffron)' }}>Back to courses</Link>
+            </div>
+        );
+    }
+
+    const { course, lessons, currentLesson } = lessonData;
+    const currentIndex = lessons.findIndex((l) => l.id === lessonId);
+    const nextLesson = lessons[currentIndex + 1];
 
     // Security Check: Lock logic for progressive mode
     const isLocked = course.unlock_mode === "progressive" &&
@@ -92,7 +119,9 @@ export default function LessonPage({ params }) {
             <div className="container" style={{ paddingTop: '150px', textAlign: 'center' }}>
                 <h2>🔒 This lesson is locked</h2>
                 <p>Please complete the previous lesson first.</p>
-                <Link href={`/courses/${slug}/${lessons[currentIndex - 1].id}`}>Go to previous lesson</Link>
+                <Link href={`/courses/${slug}/${lessons[currentIndex - 1].id}`}>
+                    <Button variant="outline" style={{ marginTop: '1rem' }}>Go to previous lesson</Button>
+                </Link>
             </div>
         );
     }
@@ -111,7 +140,7 @@ export default function LessonPage({ params }) {
                 </div>
 
                 <YouTubePlayer
-                    videoId={currentLesson.youtube_id}
+                    videoId={getYoutubeId(currentLesson.youtube_url)}
                     initialTime={progress[lessonId]?.lastPosition || 0}
                     onProgress={updateProgress}
                     onComplete={markAsComplete}
@@ -146,7 +175,7 @@ export default function LessonPage({ params }) {
                     </p>
 
                     {/* Quiz Section */}
-                    {currentLesson.quiz_required && !progress[lessonId]?.quizPassed && (
+                    {currentLesson.quiz_required && !progress[lessonId]?.quizPassed && currentLesson.quiz && (
                         <div style={{ marginTop: '3rem', paddingTop: '3rem', borderTop: '2px dashed var(--border)' }}>
                             <div style={{ textAlign: 'center', marginBottom: '2.5rem' }}>
                                 <span style={{ color: 'var(--saffron)', fontWeight: '700', textTransform: 'uppercase', fontSize: '0.8rem', letterSpacing: '0.1em' }}>Assessment</span>
