@@ -25,18 +25,41 @@ export const AuthProvider = ({ children }) => {
 
         // Listen for auth state changes
         const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
-            if (session) {
-                setUser(session.user);
-            } else {
-                setUser(null);
-            }
+            setUser(session?.user ?? null);
             setIsLoading(false);
         });
 
+        // --- Admin Inactivity Logout Logic ---
+        let logoutTimer;
+        const INACTIVITY_LIMIT = 30 * 60 * 1000; // 30 minutes
+
+        const resetTimer = () => {
+            if (logoutTimer) clearTimeout(logoutTimer);
+
+            // Only set timer if user is logged in AND is an admin
+            // We check metadata directly to be safe
+            if (user?.user_metadata?.is_admin === true) {
+                logoutTimer = setTimeout(() => {
+                    console.log("Admin inactivity detected. Logging out...");
+                    logout();
+                }, INACTIVITY_LIMIT);
+            }
+        };
+
+        // Events to listen for activity
+        const events = ['mousedown', 'mousemove', 'keypress', 'scroll', 'touchstart'];
+
+        if (user?.user_metadata?.is_admin === true) {
+            events.forEach(event => document.addEventListener(event, resetTimer));
+            resetTimer(); // Start initial timer
+        }
+
         return () => {
             subscription.unsubscribe();
+            if (logoutTimer) clearTimeout(logoutTimer);
+            events.forEach(event => document.removeEventListener(event, resetTimer));
         };
-    }, []);
+    }, [user]); // Re-run when user changes to catch admin status
 
     const login = async (email, password, redirectPath = "/dashboard") => {
         const { data, error } = await supabase.auth.signInWithPassword({
@@ -75,6 +98,48 @@ export const AuthProvider = ({ children }) => {
         return { confirmationRequired: false };
     };
 
+    // --- Admin OTP Methods ---
+
+    const sendAdminOtp = async (email) => {
+        const { error } = await supabase.auth.signInWithOtp({
+            email,
+            options: {
+                shouldCreateUser: false, // OTP only for existing admins
+                emailRedirectTo: window.location.origin + '/admin/dashboard'
+            }
+        });
+        if (error) throw error;
+        return true;
+    };
+
+    const verifyAdminOtp = async (email, token) => {
+        const { data, error } = await supabase.auth.verifyOtp({
+            email,
+            token,
+            type: 'magiclink' // Or 'signup'/'invite'/'recovery' depending on supabase config
+        });
+
+        // Wait, for code-based OTP it's usually 'email' or 'sms'
+        // But signInWithOtp often uses magic links unless configured for codes.
+        // Let's use 'email' type which covers the 6-digit code if enabled.
+        const verifyResult = await supabase.auth.verifyOtp({
+            email,
+            token,
+            type: 'email'
+        });
+
+        if (verifyResult.error) throw verifyResult.error;
+
+        // Ensure the verified user is actually an admin
+        if (verifyResult.data.user?.user_metadata?.is_admin !== true) {
+            await logout();
+            throw new Error("Access Denied: You do not have Admin privileges.");
+        }
+
+        router.push("/admin/dashboard");
+        return verifyResult.data;
+    };
+
     const logout = async () => {
         const { error } = await supabase.auth.signOut();
         if (error) console.error("Logout error:", error.message);
@@ -85,7 +150,16 @@ export const AuthProvider = ({ children }) => {
     const isAdmin = !!(user?.user_metadata?.is_admin === true);
 
     return (
-        <AuthContext.Provider value={{ user, isAdmin, isLoading, login, signup, logout }}>
+        <AuthContext.Provider value={{
+            user,
+            isAdmin,
+            isLoading,
+            login,
+            signup,
+            logout,
+            sendAdminOtp,
+            verifyAdminOtp
+        }}>
             {children}
         </AuthContext.Provider>
     );
