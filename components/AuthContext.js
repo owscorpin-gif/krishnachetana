@@ -2,6 +2,7 @@
 
 import React, { createContext, useContext, useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
+import { supabase } from "@/lib/supabase";
 
 const AuthContext = createContext();
 
@@ -11,50 +12,67 @@ export const AuthProvider = ({ children }) => {
     const router = useRouter();
 
     useEffect(() => {
-        // Persist session
-        const storedUser = localStorage.getItem("ky_user");
-        if (storedUser) {
-            setUser(JSON.parse(storedUser));
-        }
-        setIsLoading(false);
+        // Check for active session
+        const getSession = async () => {
+            const { data: { session } } = await supabase.auth.getSession();
+            if (session) {
+                setUser(session.user);
+            }
+            setIsLoading(false);
+        };
+
+        getSession();
+
+        // Listen for auth state changes
+        const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+            if (session) {
+                setUser(session.user);
+            } else {
+                setUser(null);
+            }
+            setIsLoading(false);
+        });
+
+        return () => {
+            subscription.unsubscribe();
+        };
     }, []);
 
-    const login = (email, password, role = "user") => {
-        // Mock authentication logic
-        const mockUser = {
-            id: role === "admin" ? "admin_001" : "user_123",
-            name: role === "admin" ? "Aditya Sharma" : "Govinda Dev",
-            email: email,
-            role: role,
-            avatar: `https://api.dicebear.com/7.x/avataaars/svg?seed=${email}`
-        };
+    const login = async (email, password) => {
+        const { data, error } = await supabase.auth.signInWithPassword({
+            email,
+            password,
+        });
 
-        setUser(mockUser);
-        localStorage.setItem("ky_user", JSON.stringify(mockUser));
+        if (error) throw error;
 
-        if (role === "admin") {
-            router.push("/admin/dashboard");
-        } else {
-            router.push("/dashboard");
-        }
-    };
-
-    const signup = (name, email, password) => {
-        const newUser = {
-            id: `user_${Math.floor(Math.random() * 1000)}`,
-            name: name,
-            email: email,
-            role: "user",
-            avatar: `https://api.dicebear.com/7.x/avataaars/svg?seed=${email}`
-        };
-        setUser(newUser);
-        localStorage.setItem("ky_user", JSON.stringify(newUser));
+        // Navigation is handled by auth state listener or explicitly
         router.push("/dashboard");
+        return { data, error };
     };
 
-    const logout = () => {
+    const signup = async (name, email, password) => {
+        const { data, error } = await supabase.auth.signUp({
+            email,
+            password,
+            options: {
+                data: {
+                    full_name: name,
+                    avatar_url: `https://api.dicebear.com/7.x/avataaars/svg?seed=${email}`
+                }
+            }
+        });
+
+        if (error) throw error;
+
+        router.push("/dashboard");
+        return { data, error };
+    };
+
+    const logout = async () => {
+        const { error } = await supabase.auth.signOut();
+        if (error) console.error("Logout error:", error.message);
         setUser(null);
-        localStorage.removeItem("ky_user");
         router.push("/");
     };
 

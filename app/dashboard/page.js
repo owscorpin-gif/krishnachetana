@@ -36,7 +36,9 @@ export default function DashboardPage() {
             <div className="container">
                 <header style={{ marginBottom: '3rem', display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end' }}>
                     <div>
-                        <h1 style={{ fontSize: '2.5rem', color: 'var(--maroon)', marginBottom: '0.5rem' }}>Namaste, {user.name.split(' ')[0]}</h1>
+                        <h1 style={{ fontSize: '2.5rem', color: 'var(--maroon)', marginBottom: '0.5rem' }}>
+                            Namaste, {user.user_metadata?.full_name?.split(' ')[0] || user.email?.split('@')[0] || "Seeker"}
+                        </h1>
                         <p style={{ color: 'var(--sandalwood)', fontSize: '1.1rem' }}>Welcome back to your spiritual sanctuary.</p>
                     </div>
                     <div style={{ textAlign: 'right' }}>

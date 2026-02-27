@@ -9,11 +9,22 @@ import { motion } from "framer-motion";
 export default function LoginPage() {
     const [email, setEmail] = useState("");
     const [password, setPassword] = useState("");
+    const [error, setError] = useState(null);
+    const [isLoading, setIsLoading] = useState(false);
     const { login } = useAuth();
 
-    const handleSubmit = (e) => {
+    const handleSubmit = async (e) => {
         e.preventDefault();
-        login(email, password);
+        setError(null);
+        setIsLoading(true);
+
+        try {
+            await login(email, password);
+        } catch (err) {
+            setError(err.message || "Failed to sign in. Please check your credentials.");
+        } finally {
+            setIsLoading(false);
+        }
     };
 
     return (
@@ -36,6 +47,21 @@ export default function LoginPage() {
                         Welcome back to your spiritual journey.
                     </p>
 
+                    {error && (
+                        <div style={{
+                            backgroundColor: '#FCE8E6',
+                            color: '#D93025',
+                            padding: '1rem',
+                            borderRadius: '12px',
+                            marginBottom: '1.5rem',
+                            fontSize: '0.85rem',
+                            textAlign: 'left',
+                            border: '1px solid #FAD2CF'
+                        }}>
+                            {error}
+                        </div>
+                    )}
+
                     <form onSubmit={handleSubmit} style={{ textAlign: 'left' }}>
                         <div style={{ marginBottom: '1.5rem' }}>
                             <label style={{ display: 'block', marginBottom: '0.5rem', fontSize: '0.9rem', fontWeight: '600' }}>Email Address</label>
@@ -53,6 +79,7 @@ export default function LoginPage() {
                                     color: 'var(--foreground)'
                                 }}
                                 placeholder="name@example.com"
+                                disabled={isLoading}
                             />
                         </div>
 
@@ -75,11 +102,12 @@ export default function LoginPage() {
                                     color: 'var(--foreground)'
                                 }}
                                 placeholder="••••••••"
+                                disabled={isLoading}
                             />
                         </div>
 
-                        <Button variant="primary" style={{ width: '100%', marginBottom: '1.5rem' }}>
-                            Sign In
+                        <Button variant="primary" style={{ width: '100%', marginBottom: '1.5rem' }} disabled={isLoading}>
+                            {isLoading ? "Signing In..." : "Sign In"}
                         </Button>
                     </form>
 

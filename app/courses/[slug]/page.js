@@ -69,27 +69,32 @@ export default function CourseDetail({ params }) {
 
                     <h2 style={{ fontFamily: 'var(--font-serif)', fontSize: '2rem', marginBottom: '1.5rem' }}>Curriculum</h2>
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-                        {[
-                            "Fundamentals of the Sacred Text",
-                            "Core Philosophical Pillars",
-                            "Mindset and Conscious Presence",
-                            "Guided Practical Sessions",
-                            "Advanced Interpretations",
-                            "Final Assessment & Certification"
-                        ].map((lesson, i) => (
-                            <div key={i} style={{
-                                padding: '1.5rem',
-                                backgroundColor: 'var(--card-bg)',
-                                border: '1px solid var(--border)',
-                                borderRadius: '12px',
-                                display: 'flex',
-                                justifyContent: 'space-between',
-                                alignItems: 'center'
-                            }}>
-                                <span style={{ fontWeight: '600' }}>Lesson {i + 1}: {lesson}</span>
-                                <span style={{ fontSize: '0.8rem', opacity: 0.5 }}>Video • 15 mins</span>
-                            </div>
-                        ))}
+                        {course.lessons?.map((lesson, i) => (
+                            <Link key={lesson.id} href={`/courses/${course.slug}/${lesson.id}`} style={{ textDecoration: 'none' }}>
+                                <div style={{
+                                    padding: '1.5rem',
+                                    backgroundColor: 'var(--card-bg)',
+                                    border: '1px solid var(--border)',
+                                    borderRadius: '12px',
+                                    display: 'flex',
+                                    justifyContent: 'space-between',
+                                    alignItems: 'center',
+                                    transition: 'all 0.2s ease'
+                                }} className="hover-shadow">
+                                    <span style={{ fontWeight: '600', color: 'var(--foreground)' }}>Lesson {i + 1}: {lesson.title}</span>
+                                    <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
+                                        <span style={{ fontSize: '0.8rem', opacity: 0.5, color: 'var(--foreground)' }}>Video • {lesson.duration}</span>
+                                        {lesson.is_free ? (
+                                            <span style={{ fontSize: '0.75rem', backgroundColor: 'var(--saffron-light)', color: 'var(--maroon)', padding: '2px 8px', borderRadius: '4px', fontWeight: '700' }}>FREE</span>
+                                        ) : (
+                                            <span style={{ opacity: 0.5 }}>🔒</span>
+                                        )}
+                                    </div>
+                                </div>
+                            </Link>
+                        )) || (
+                                <p style={{ opacity: 0.6 }}>Curriculum details coming soon...</p>
+                            )}
                     </div>
                 </div>
 
@@ -118,9 +123,11 @@ export default function CourseDetail({ params }) {
                             {course.price}
                         </h3>
 
-                        <Button variant="primary" style={{ width: '100%', marginBottom: '1rem' }}>
-                            Enroll Now
-                        </Button>
+                        <Link href={course.lessons?.length > 0 ? `/courses/${course.slug}/${course.lessons[0].id}` : '#'}>
+                            <Button variant="primary" style={{ width: '100%', marginBottom: '1rem' }}>
+                                {course.price === "Free" ? "Start Learning" : "Enroll Now"}
+                            </Button>
+                        </Link>
 
                         <p style={{ fontSize: '0.85rem', opacity: 0.6, marginBottom: '2rem' }}>
                             30-Day Money-Back Guarantee

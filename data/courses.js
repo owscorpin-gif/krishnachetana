@@ -11,6 +11,67 @@ export const courses = [
         category: "Self-paced",
         rating: 4.8,
         students: 1250,
+        unlock_mode: "progressive", // Options: open, progressive
+        lessons: [
+            {
+                id: "l1",
+                title: "Introduction to the Vedas",
+                slug: "intro-vedas",
+                video_url: "https://www.youtube.com/watch?v=dQw4w9WgXcQ", // Replace with real IDs
+                youtube_id: "dQw4w9WgXcQ",
+                duration: "10:30",
+                is_free: true,
+                quiz_required: true,
+                quiz: {
+                    questions: [
+                        {
+                            question: "What is the primary language of the Vedas?",
+                            options: ["Sanskrit", "Hindi", "Pali", "Tamil"],
+                            correctIndex: 0,
+                            explanation: "Sanskrit is the ancient language in which the Vedas were composed."
+                        },
+                        {
+                            question: "How many main Vedas are there?",
+                            options: ["1", "3", "4", "10"],
+                            correctIndex: 2,
+                            explanation: "There are four main Vedas: Rigveda, Samaveda, Yajurveda, and Atharvaveda."
+                        }
+                    ],
+                    passingScore: 60
+                }
+            },
+            {
+                id: "l2",
+                title: "History and Origins",
+                slug: "history-origins",
+                video_url: "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+                youtube_id: "dQw4w9WgXcQ",
+                duration: "15:45",
+                is_free: false,
+                quiz_required: true,
+                quiz: {
+                    questions: [
+                        {
+                            question: "Where did the Vedic civilization primarily thrive?",
+                            options: ["Gangetic Plains", "Indus Valley", "Southern India", "Himalayas"],
+                            correctIndex: 1,
+                            explanation: "The early Vedic civilization was centered in the Indus Valley region."
+                        }
+                    ],
+                    passingScore: 100
+                }
+            },
+            {
+                id: "l3",
+                title: "Core Philosophical Pillars",
+                slug: "core-pillars",
+                video_url: "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+                youtube_id: "dQw4w9WgXcQ",
+                duration: "12:15",
+                is_free: false,
+                quiz_required: false,
+            }
+        ]
     },
     {
         id: 2,

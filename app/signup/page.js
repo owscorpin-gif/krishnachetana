@@ -10,11 +10,22 @@ export default function SignupPage() {
     const [name, setName] = useState("");
     const [email, setEmail] = useState("");
     const [password, setPassword] = useState("");
+    const [error, setError] = useState(null);
+    const [isLoading, setIsLoading] = useState(false);
     const { signup } = useAuth();
 
-    const handleSubmit = (e) => {
+    const handleSubmit = async (e) => {
         e.preventDefault();
-        signup(name, email, password);
+        setError(null);
+        setIsLoading(true);
+
+        try {
+            await signup(name, email, password);
+        } catch (err) {
+            setError(err.message || "Failed to create account. Please try again.");
+        } finally {
+            setIsLoading(false);
+        }
     };
 
     return (
@@ -37,6 +48,21 @@ export default function SignupPage() {
                         Start your journey toward conscious living today.
                     </p>
 
+                    {error && (
+                        <div style={{
+                            backgroundColor: '#FCE8E6',
+                            color: '#D93025',
+                            padding: '1rem',
+                            borderRadius: '12px',
+                            marginBottom: '1.5rem',
+                            fontSize: '0.85rem',
+                            textAlign: 'left',
+                            border: '1px solid #FAD2CF'
+                        }}>
+                            {error}
+                        </div>
+                    )}
+
                     <form onSubmit={handleSubmit} style={{ textAlign: 'left' }}>
                         <div style={{ marginBottom: '1.5rem' }}>
                             <label style={{ display: 'block', marginBottom: '0.5rem', fontSize: '0.9rem', fontWeight: '600' }}>Full Name</label>
@@ -54,6 +80,7 @@ export default function SignupPage() {
                                     color: 'var(--foreground)'
                                 }}
                                 placeholder="Your Name"
+                                disabled={isLoading}
                             />
                         </div>
 
@@ -73,6 +100,7 @@ export default function SignupPage() {
                                     color: 'var(--foreground)'
                                 }}
                                 placeholder="name@example.com"
+                                disabled={isLoading}
                             />
                         </div>
 
@@ -92,11 +120,12 @@ export default function SignupPage() {
                                     color: 'var(--foreground)'
                                 }}
                                 placeholder="••••••••"
+                                disabled={isLoading}
                             />
                         </div>
 
-                        <Button variant="primary" style={{ width: '100%', marginBottom: '1.5rem' }}>
-                            Sign Up
+                        <Button variant="primary" style={{ width: '100%', marginBottom: '1.5rem' }} disabled={isLoading}>
+                            {isLoading ? "creating Account..." : "Sign Up"}
                         </Button>
                     </form>
 
