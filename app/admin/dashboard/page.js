@@ -37,11 +37,12 @@ export default function AdminDashboardPage() {
     const loadInitialData = async () => {
         setIsLoading(true);
         try {
-            const [categories, courses] = await Promise.all([
+            const [categories, courses, stats] = await Promise.all([
                 adminApi.getCategories(),
-                adminApi.getCourses()
+                adminApi.getCourses(),
+                adminApi.getStats()
             ]);
-            setData(prev => ({ ...prev, categories, courses }));
+            setData(prev => ({ ...prev, categories, courses, stats }));
         } catch (err) {
             console.error("Error loading data:", err);
         } finally {
@@ -150,7 +151,7 @@ function OverviewSection({ data }) {
     const stats = [
         { label: "Active Courses", value: data.courses.length, icon: "📚", color: 'var(--saffron)' },
         { label: "Total Categories", value: data.categories.length, icon: "📁", color: 'var(--maroon)' },
-        { label: "Students Enrolled", value: "1,200", icon: "👥", color: 'var(--gold)' }
+        { label: "Students Enrolled", value: data.stats?.students || 0, icon: "👥", color: 'var(--gold)' }
     ];
 
     return (
