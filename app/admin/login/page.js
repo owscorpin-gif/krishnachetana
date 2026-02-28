@@ -9,10 +9,12 @@ import { useRouter } from "next/navigation";
 export default function AdminLoginPage() {
     const [email, setEmail] = useState("");
     const [otp, setOtp] = useState("");
+    const [password, setPassword] = useState("");
     const [step, setStep] = useState(1); // 1: Email, 2: OTP
+    const [isPasswordMode, setIsPasswordMode] = useState(true); // Default to Password mode due to OTP service issues
     const [error, setError] = useState("");
     const [isLoading, setIsLoading] = useState(false);
-    const { sendAdminOtp, verifyAdminOtp, user, isAdmin } = useAuth();
+    const { login, sendAdminOtp, verifyAdminOtp, user, isAdmin } = useAuth();
     const router = useRouter();
 
     // If already an admin, go to dashboard
@@ -27,14 +29,13 @@ export default function AdminLoginPage() {
         setError("");
         setIsLoading(true);
 
-        try {
-            await sendAdminOtp(email);
+        const result = await sendAdminOtp(email);
+        if (result.success) {
             setStep(2);
-        } catch (err) {
-            setError(err.message || "Failed to send OTP. Ensure you are an authorized Admin.");
-        } finally {
-            setIsLoading(false);
+        } else {
+            setError(result.error || "Failed to send OTP. Ensure you are an authorized Admin.");
         }
+        setIsLoading(false);
     };
 
     const handleVerifyOTP = async (e) => {
@@ -42,11 +43,36 @@ export default function AdminLoginPage() {
         setError("");
         setIsLoading(true);
 
+        const result = await verifyAdminOtp(email, otp);
+        if (!result.success) {
+            setError(result.error || "Invalid OTP code. Please try again.");
+        }
+        // Success redirection happens in verifyAdminOtp or useEffect
+        setIsLoading(false);
+    };
+
+    const handlePasswordLogin = async (e) => {
+        e.preventDefault();
+        setError("");
+        setIsLoading(true);
+
         try {
-            await verifyAdminOtp(email, otp);
-            // Redirection is handled in verifyAdminOtp or useEffect
+            const { data, error } = await login(email, password, null); // Don't redirect yet
+
+            if (error) {
+                setError(error.message || "Invalid email or password.");
+            } else {
+                // The useEffect will handle redirection if isAdmin is true
+                // But we check here to give immediate feedback if they aren't an admin
+                if (data.user?.user_metadata?.is_admin !== true) {
+                    setError("Access Denied: You do not have Admin privileges.");
+                } else {
+                    router.push("/admin/dashboard");
+                }
+            }
         } catch (err) {
-            setError(err.message || "Invalid OTP code. Please try again.");
+            console.error("handlePasswordLogin outer catch:", err);
+            setError("Connectivity issue: The server is unreachable. Please try again later.");
         } finally {
             setIsLoading(false);
         }
@@ -83,7 +109,10 @@ export default function AdminLoginPage() {
 
                     <h1 style={{ fontSize: '1.5rem', marginBottom: '0.5rem', color: 'var(--gold)' }}>Admin Gateway</h1>
                     <p style={{ color: 'rgba(255,255,255,0.6)', marginBottom: '2.5rem', fontSize: '0.85rem' }}>
-                        {step === 1 ? "Enter your Admin email to receive an access code." : "Enter the 6-digit code sent to your email."}
+                        {isPasswordMode
+                            ? "Authenticating via Admin Credentials"
+                            : (step === 1 ? "Enter your Admin email to receive an access code." : "Enter the 6-digit code sent to your email.")
+                        }
                     </p>
 
                     {error && (
@@ -97,11 +126,65 @@ export default function AdminLoginPage() {
                             fontSize: '0.85rem'
                         }}>
                             {error}
+                            {(error === "Failed to fetch" || error.includes("timeout") || error.includes("504")) && (
+                                <div style={{ fontSize: '0.75rem', marginTop: '0.5rem', opacity: 0.8 }}>
+                                    <strong>Tip:</strong> The authentication server is timing out (504). This usually means the Supabase project is having network issues.
+                                    <br /><br />
+                                    <strong>Action:</strong> Please try the "**Login with Password**" link below to bypass the access code requirement.
+                                </div>
+                            )}
                         </div>
                     )}
 
                     <AnimatePresence mode="wait">
-                        {step === 1 ? (
+                        {isPasswordMode ? (
+                            <motion.form
+                                key="password-mode"
+                                initial={{ opacity: 0, scale: 0.95 }}
+                                animate={{ opacity: 1, scale: 1 }}
+                                exit={{ opacity: 0, scale: 1.05 }}
+                                onSubmit={handlePasswordLogin}
+                                style={{ textAlign: 'left' }}
+                            >
+                                <div style={{ marginBottom: '1.5rem' }}>
+                                    <label style={{ display: 'block', marginBottom: '0.5rem', fontSize: '0.8rem', textTransform: 'uppercase', letterSpacing: '0.05rem', opacity: 0.7 }}>Admin Email</label>
+                                    <input
+                                        type="email"
+                                        required
+                                        value={email}
+                                        onChange={(e) => setEmail(e.target.value)}
+                                        style={inputStyle}
+                                        placeholder="admin@krishnachetana.in"
+                                        disabled={isLoading}
+                                    />
+                                </div>
+                                <div style={{ marginBottom: '2rem' }}>
+                                    <label style={{ display: 'block', marginBottom: '0.5rem', fontSize: '0.8rem', textTransform: 'uppercase', letterSpacing: '0.05rem', opacity: 0.7 }}>Password</label>
+                                    <input
+                                        type="password"
+                                        required
+                                        value={password}
+                                        onChange={(e) => setPassword(e.target.value)}
+                                        style={inputStyle}
+                                        placeholder="••••••••"
+                                        disabled={isLoading}
+                                    />
+                                </div>
+                                <Button type="submit" variant="primary" style={{ width: '100%', backgroundColor: 'var(--gold)', color: '#120D0A' }} disabled={isLoading}>
+                                    {isLoading ? "Authenticating..." : "Login with Password"}
+                                </Button>
+                                <button
+                                    type="button"
+                                    onClick={() => {
+                                        setIsPasswordMode(false);
+                                        setError("");
+                                    }}
+                                    style={{ background: 'none', border: 'none', color: 'rgba(255,255,255,0.4)', marginTop: '1.5rem', width: '100%', cursor: 'pointer', fontSize: '0.75rem' }}
+                                >
+                                    Try Access Code (OTP) instead
+                                </button>
+                            </motion.form>
+                        ) : step === 1 ? (
                             <motion.form
                                 key="step1"
                                 initial={{ opacity: 0, x: -10 }}
@@ -125,6 +208,19 @@ export default function AdminLoginPage() {
                                 <Button type="submit" variant="primary" style={{ width: '100%', backgroundColor: 'var(--gold)', color: '#120D0A' }} disabled={isLoading}>
                                     {isLoading ? "Sending Code..." : "Send Access Code"}
                                 </Button>
+
+                                <div style={{ marginTop: '1.5rem', textAlign: 'center', borderTop: '1px solid rgba(212, 212, 212, 0.1)', paddingTop: '1.5rem' }}>
+                                    <button
+                                        type="button"
+                                        onClick={() => {
+                                            setIsPasswordMode(true);
+                                            setError("");
+                                        }}
+                                        style={{ background: 'none', border: 'none', color: 'rgba(255,255,255,0.5)', cursor: 'pointer', fontSize: '0.8rem' }}
+                                    >
+                                        Forgot code? <span style={{ color: 'var(--gold)', opacity: 0.8 }}>Login with Password</span>
+                                    </button>
+                                </div>
                             </motion.form>
                         ) : (
                             <motion.form

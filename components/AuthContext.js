@@ -10,6 +10,27 @@ export const AuthProvider = ({ children }) => {
     const [user, setUser] = useState(null);
     const [isLoading, setIsLoading] = useState(true);
     const router = useRouter();
+    const AUTH_VERSION = "1.0.2-proactive-check";
+
+    // Helper to check if Supabase is reachable without triggering SDK overlays
+    const checkConnectivity = async () => {
+        try {
+            const controller = new AbortController();
+            const timeoutId = setTimeout(() => controller.abort(), 3000); // 3 second timeout
+
+            const response = await fetch(`${process.env.NEXT_PUBLIC_SUPABASE_URL}/auth/v1/health`, {
+                method: 'GET',
+                signal: controller.signal,
+                cache: 'no-store'
+            });
+
+            clearTimeout(timeoutId);
+            return response.ok;
+        } catch (err) {
+            console.warn("Connectivity check failed:", err.message);
+            return false;
+        }
+    };
 
     useEffect(() => {
         // Check for active session
@@ -62,74 +83,144 @@ export const AuthProvider = ({ children }) => {
     }, [user]); // Re-run when user changes to catch admin status
 
     const login = async (email, password, redirectPath = "/dashboard") => {
-        const { data, error } = await supabase.auth.signInWithPassword({
-            email,
-            password,
-        });
+        try {
+            // Check connectivity BEFORE calling SDK to avoid SDK-triggered Dev Overlays
+            const isReachable = await checkConnectivity();
+            if (!isReachable) {
+                return {
+                    data: null,
+                    error: { message: "Network Error: Could not reach the authentication server. Please check your internet or Supabase project status." }
+                };
+            }
 
-        if (error) throw error;
+            const response = await supabase.auth.signInWithPassword({
+                email,
+                password,
+            }).catch(fetchErr => {
+                return { error: { message: "Failed to fetch. Please check your connection." } };
+            });
 
-        if (redirectPath) {
-            router.push(redirectPath);
+            const { data, error } = response || { error: { message: "Authentication failed" } };
+
+            if (error) {
+                return { data: null, error };
+            }
+
+            if (redirectPath) {
+                router.push(redirectPath);
+            }
+            return { data, error: null };
+        } catch (err) {
+            console.error("Login critical catch:", err);
+            return { data: null, error: { message: err.message || "An unexpected error occurred." } };
         }
-        return { data, error };
     };
 
     const signup = async (name, email, password) => {
-        const { data, error } = await supabase.auth.signUp({
-            email,
-            password,
-            options: {
-                data: {
-                    full_name: name,
-                    avatar_url: `https://api.dicebear.com/7.x/avataaars/svg?seed=${email}`
-                }
+        try {
+            const isReachable = await checkConnectivity();
+            if (!isReachable) {
+                return {
+                    data: null,
+                    error: { message: "Network Error: Could not reach the authentication server." }
+                };
             }
-        });
 
-        if (error) throw error;
+            const response = await supabase.auth.signUp({
+                email,
+                password,
+                options: {
+                    data: {
+                        full_name: name,
+                        avatar_url: `https://api.dicebear.com/7.x/avataaars/svg?seed=${email}`
+                    }
+                }
+            }).catch(fetchErr => {
+                return { error: { message: "Failed to fetch. Please check your connection." } };
+            });
 
-        // If session is null, Supabase requires email confirmation
-        if (!data.session) {
-            return { confirmationRequired: true };
+            const { data, error } = response || { error: { message: "Signup failed" } };
+
+            if (error) {
+                return { data: null, error };
+            }
+
+            // If session is null, Supabase requires email confirmation
+            if (!data.session) {
+                return { data, error: null, confirmationRequired: true };
+            }
+
+            router.push("/dashboard");
+            return { data, error: null, confirmationRequired: false };
+        } catch (err) {
+            console.error("Signup critical catch:", err);
+            return { data: null, error: { message: err.message || "An unexpected error occurred." } };
         }
-
-        router.push("/dashboard");
-        return { confirmationRequired: false };
     };
 
     // --- Admin OTP Methods ---
 
     const sendAdminOtp = async (email) => {
-        const { error } = await supabase.auth.signInWithOtp({
-            email,
-            options: {
-                shouldCreateUser: false, // OTP only for existing admins
-                emailRedirectTo: window.location.origin + '/admin/dashboard'
+        try {
+            const isReachable = await checkConnectivity();
+            if (!isReachable) {
+                return { success: false, error: "Network Error: Could not reach the authentication server. Use Password login fallback instead." };
             }
-        });
-        if (error) throw error;
-        return true;
+
+            // Explicitly handle potential fetch failures before they trigger dev overlay
+            const response = await supabase.auth.signInWithOtp({
+                email,
+                options: {
+                    shouldCreateUser: false,
+                    emailRedirectTo: window.location.origin + '/admin/dashboard'
+                }
+            }).catch(fetchErr => {
+                // This catch handles network-level errors (like Failed to fetch) 
+                // BEFORE they bubble up to the main try/catch which Next.js might overlay
+                return { error: { message: fetchErr.message || "Network error. Please use password login." } };
+            });
+
+            const { error } = response || { error: { message: "Unknown error" } };
+
+            if (error) {
+                console.error("Supabase signInWithOtp error:", error);
+                const errorMsg = error.message || (typeof error === 'object' ? JSON.stringify(error) : String(error));
+                return { success: false, error: errorMsg };
+            }
+            return { success: true };
+        } catch (err) {
+            console.error("sendAdminOtp critical catch:", err);
+            return { success: false, error: err.message || "An unexpected error occurred." };
+        }
     };
 
     const verifyAdminOtp = async (email, token) => {
-        // 'email' type covers the 6-digit numeric OTP code
-        const { data, error } = await supabase.auth.verifyOtp({
-            email,
-            token,
-            type: 'email'
-        });
+        try {
+            // 'magiclink' type covers the 6-digit numeric OTP code sent via email
+            const { data, error } = await supabase.auth.verifyOtp({
+                email,
+                token,
+                type: 'magiclink'
+            });
 
-        if (error) throw error;
+            if (error) {
+                console.error("Supabase verifyOtp error:", error);
+                const errorMsg = error.message || (typeof error === 'object' ? JSON.stringify(error) : String(error));
+                return { success: false, error: errorMsg };
+            }
 
-        // Ensure the verified user is actually an admin
-        if (data.user?.user_metadata?.is_admin !== true) {
-            await logout();
-            throw new Error("Access Denied: You do not have Admin privileges.");
+            // Ensure the verified user is actually an admin
+            if (data.user?.user_metadata?.is_admin !== true) {
+                await logout();
+                return { success: false, error: "Access Denied: You do not have Admin privileges." };
+            }
+
+            router.push("/admin/dashboard");
+            return { success: true, user: data.user };
+        } catch (err) {
+            console.error("verifyAdminOtp caught error:", err);
+            return { success: false, error: err.message || "An unexpected error occurred." };
         }
-
-        router.push("/admin/dashboard");
-        return data;
     };
 
     const logout = async () => {
