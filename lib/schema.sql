@@ -75,3 +75,16 @@ CREATE TABLE quiz_results (
     last_attempt_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
     UNIQUE(user_id, lesson_id)
 );
+
+-- --- Aggregate Functions ---
+
+-- Function to count total unique students (users)
+CREATE OR REPLACE FUNCTION get_total_students()
+RETURNS TABLE (count bigint)
+LANGUAGE plpgsql
+SECURITY DEFINER
+AS $$
+BEGIN
+  RETURN QUERY SELECT COUNT(*)::bigint FROM auth.users;
+END;
+$$;
