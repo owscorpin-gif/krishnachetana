@@ -113,31 +113,23 @@ export const AuthProvider = ({ children }) => {
     };
 
     const verifyAdminOtp = async (email, token) => {
+        // 'email' type covers the 6-digit numeric OTP code
         const { data, error } = await supabase.auth.verifyOtp({
-            email,
-            token,
-            type: 'magiclink' // Or 'signup'/'invite'/'recovery' depending on supabase config
-        });
-
-        // Wait, for code-based OTP it's usually 'email' or 'sms'
-        // But signInWithOtp often uses magic links unless configured for codes.
-        // Let's use 'email' type which covers the 6-digit code if enabled.
-        const verifyResult = await supabase.auth.verifyOtp({
             email,
             token,
             type: 'email'
         });
 
-        if (verifyResult.error) throw verifyResult.error;
+        if (error) throw error;
 
         // Ensure the verified user is actually an admin
-        if (verifyResult.data.user?.user_metadata?.is_admin !== true) {
+        if (data.user?.user_metadata?.is_admin !== true) {
             await logout();
             throw new Error("Access Denied: You do not have Admin privileges.");
         }
 
         router.push("/admin/dashboard");
-        return verifyResult.data;
+        return data;
     };
 
     const logout = async () => {
