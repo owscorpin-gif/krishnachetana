@@ -140,11 +140,11 @@ export default function AdminLoginPage() {
                                     <input
                                         type="text"
                                         required
-                                        maxLength={6}
+                                        maxLength={8}
                                         value={otp}
                                         onChange={(e) => setOtp(e.target.value.replace(/\D/g, ''))}
                                         style={{ ...inputStyle, textAlign: 'center', fontSize: '1.5rem', letterSpacing: '0.5rem' }}
-                                        placeholder="000000"
+                                        placeholder="00000000"
                                         disabled={isLoading}
                                     />
                                 </div>
