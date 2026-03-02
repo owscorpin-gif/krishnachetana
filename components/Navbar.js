@@ -11,7 +11,7 @@ export default function Navbar() {
     const [isScrolled, setIsScrolled] = useState(false);
     const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
     const { theme, toggleTheme } = useTheme();
-    const { user, logout } = useAuth();
+    const { user, logout, isAdmin } = useAuth();
 
     useEffect(() => {
         const handleScroll = () => {
@@ -102,9 +102,25 @@ export default function Navbar() {
                     >
                         {theme === "light" ? "🌙" : "☀️"}
                     </button>
-
                     {user ? (
                         <div style={{ display: 'flex', alignItems: 'center', gap: '1.5rem' }}>
+                            {isAdmin && (
+                                <Link
+                                    href="/admin/dashboard"
+                                    style={{
+                                        color: 'var(--saffron)',
+                                        fontWeight: '700',
+                                        fontSize: '0.85rem',
+                                        textTransform: 'uppercase',
+                                        letterSpacing: '0.05rem',
+                                        padding: '6px 12px',
+                                        border: '1px solid var(--saffron)',
+                                        borderRadius: '8px'
+                                    }}
+                                >
+                                    Admin Gateway
+                                </Link>
+                            )}
                             <Link href="/dashboard" style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
                                 <img
                                     src={user.user_metadata?.avatar_url || `https://api.dicebear.com/7.x/avataaars/svg?seed=${user.email}`}
@@ -240,6 +256,13 @@ export default function Navbar() {
                                                 <div style={{ fontSize: '0.8rem', opacity: 0.6 }}>{user.email}</div>
                                             </div>
                                         </Link>
+                                        {isAdmin && (
+                                            <Link href="/admin/dashboard" onClick={() => setIsMobileMenuOpen(false)}>
+                                                <Button variant="primary" style={{ width: '100%', backgroundColor: 'var(--maroon)' }}>
+                                                    Admin Gateway
+                                                </Button>
+                                            </Link>
+                                        )}
                                         <Button variant="outline" onClick={() => { logout(); setIsMobileMenuOpen(false); }} style={{ width: '100%' }}>
                                             Sign Out
                                         </Button>

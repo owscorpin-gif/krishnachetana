@@ -20,7 +20,11 @@ export default function AdminLoginPage() {
     // If already an admin, go to dashboard
     useEffect(() => {
         if (user && isAdmin) {
-            router.push("/admin/dashboard");
+            // Only push if we're not actually switching routes yet
+            // This adds a small guard against infinite redirect loops
+            if (window.location.pathname !== '/admin/dashboard') {
+                router.push("/admin/dashboard");
+            }
         }
     }, [user, isAdmin, router]);
 
@@ -57,22 +61,34 @@ export default function AdminLoginPage() {
         setIsLoading(true);
 
         try {
-            const { data, error } = await login(email, password, null); // Don't redirect yet
+            // Step 1: Verify Password
+            const { data, error: loginError } = await login(email, password, null);
 
-            if (error) {
-                setError(error.message || "Invalid email or password.");
+            if (loginError) {
+                setError(loginError.message || "Invalid email or password.");
+                setIsLoading(false);
+                return;
+            }
+
+            // Step 2: Ensure user is admin
+            if (data.user?.user_metadata?.is_admin !== true) {
+                setError("Access Denied: You do not have Admin privileges.");
+                await logout(); // Clear non-admin session
+                setIsLoading(false);
+                return;
+            }
+
+            // Step 3: Trigger OTP
+            const otpResult = await sendAdminOtp(email);
+            if (otpResult.success) {
+                setIsPasswordMode(false);
+                setStep(2);
             } else {
-                // The useEffect will handle redirection if isAdmin is true
-                // But we check here to give immediate feedback if they aren't an admin
-                if (data.user?.user_metadata?.is_admin !== true) {
-                    setError("Access Denied: You do not have Admin privileges.");
-                } else {
-                    router.push("/admin/dashboard");
-                }
+                setError(otpResult.error || "Failed to send 2FA code. Please try again.");
             }
         } catch (err) {
-            console.error("handlePasswordLogin outer catch:", err);
-            setError("Connectivity issue: The server is unreachable. Please try again later.");
+            console.error("handlePasswordLogin error:", err);
+            setError("Authentication service unavailable. Please try again later.");
         } finally {
             setIsLoading(false);
         }
@@ -108,10 +124,11 @@ export default function AdminLoginPage() {
                     </div>
 
                     <h1 style={{ fontSize: '1.5rem', marginBottom: '0.5rem', color: 'var(--gold)' }}>Admin Gateway</h1>
+
                     <p style={{ color: 'rgba(255,255,255,0.6)', marginBottom: '2.5rem', fontSize: '0.85rem' }}>
                         {isPasswordMode
-                            ? "Authenticating via Admin Credentials"
-                            : (step === 1 ? "Enter your Admin email to receive an access code." : "Enter the 6-digit code sent to your email.")
+                            ? "Step 1: Enter Admin Credentials"
+                            : (step === 2 ? "Step 2: Enter 8-digit Access Code" : "Enter your Admin email.")
                         }
                     </p>
 
@@ -126,13 +143,6 @@ export default function AdminLoginPage() {
                             fontSize: '0.85rem'
                         }}>
                             {error}
-                            {(error === "Failed to fetch" || error.includes("timeout") || error.includes("504")) && (
-                                <div style={{ fontSize: '0.75rem', marginTop: '0.5rem', opacity: 0.8 }}>
-                                    <strong>Tip:</strong> The authentication server is timing out (504). This usually means the Supabase project is having network issues.
-                                    <br /><br />
-                                    <strong>Action:</strong> Please try the "**Login with Password**" link below to bypass the access code requirement.
-                                </div>
-                            )}
                         </div>
                     )}
 
@@ -171,20 +181,11 @@ export default function AdminLoginPage() {
                                     />
                                 </div>
                                 <Button type="submit" variant="primary" style={{ width: '100%', backgroundColor: 'var(--gold)', color: '#120D0A' }} disabled={isLoading}>
-                                    {isLoading ? "Authenticating..." : "Login with Password"}
+                                    {isLoading ? "Authenticating..." : "Continue to Verification"}
                                 </Button>
-                                <button
-                                    type="button"
-                                    onClick={() => {
-                                        setIsPasswordMode(false);
-                                        setError("");
-                                    }}
-                                    style={{ background: 'none', border: 'none', color: 'rgba(255,255,255,0.4)', marginTop: '1.5rem', width: '100%', cursor: 'pointer', fontSize: '0.75rem' }}
-                                >
-                                    Try Access Code (OTP) instead
-                                </button>
                             </motion.form>
                         ) : step === 1 ? (
+                            // Step 1 is handled by Password flow now, but keeping for legacy compatibility if needed
                             <motion.form
                                 key="step1"
                                 initial={{ opacity: 0, x: -10 }}
@@ -218,7 +219,7 @@ export default function AdminLoginPage() {
                                         }}
                                         style={{ background: 'none', border: 'none', color: 'rgba(255,255,255,0.5)', cursor: 'pointer', fontSize: '0.8rem' }}
                                     >
-                                        Forgot code? <span style={{ color: 'var(--gold)', opacity: 0.8 }}>Login with Password</span>
+                                        Use Password login
                                     </button>
                                 </div>
                             </motion.form>
@@ -232,14 +233,14 @@ export default function AdminLoginPage() {
                                 style={{ textAlign: 'left' }}
                             >
                                 <div style={{ marginBottom: '2rem' }}>
-                                    <label style={{ display: 'block', marginBottom: '0.5rem', fontSize: '0.8rem', textTransform: 'uppercase', letterSpacing: '0.05rem', opacity: 0.7 }}>6-Digit OTP Code</label>
+                                    <label style={{ display: 'block', marginBottom: '0.5rem', fontSize: '0.8rem', textTransform: 'uppercase', letterSpacing: '0.05rem', opacity: 0.7 }}>8-Digit OTP Code</label>
                                     <input
                                         type="text"
                                         required
                                         maxLength={8}
                                         value={otp}
                                         onChange={(e) => setOtp(e.target.value.replace(/\D/g, ''))}
-                                        style={{ ...inputStyle, textAlign: 'center', fontSize: '1.5rem', letterSpacing: '0.5rem' }}
+                                        style={{ ...inputStyle, textAlign: 'center', fontSize: '1.5rem', letterSpacing: '0.2rem' }}
                                         placeholder="00000000"
                                         disabled={isLoading}
                                     />
@@ -249,10 +250,13 @@ export default function AdminLoginPage() {
                                 </Button>
                                 <button
                                     type="button"
-                                    onClick={() => setStep(1)}
+                                    onClick={() => {
+                                        setIsPasswordMode(true);
+                                        setStep(1);
+                                    }}
                                     style={{ background: 'none', border: 'none', color: 'var(--gold)', marginTop: '1.5rem', width: '100%', cursor: 'pointer', fontSize: '0.85rem', opacity: 0.7 }}
                                 >
-                                    ← Use a different email
+                                    ← Back to Password
                                 </button>
                             </motion.form>
                         )}

@@ -17,6 +17,7 @@ export default function AdminDashboardPage() {
         categories: [],
         courses: [],
         lessons: [],
+        students: [],
         stats: { students: 0, courses: 0, lessons: 0 }
     });
 
@@ -37,12 +38,13 @@ export default function AdminDashboardPage() {
     const loadInitialData = async () => {
         setIsLoading(true);
         try {
-            const [categories, courses, stats] = await Promise.all([
+            const [categories, courses, students, stats] = await Promise.all([
                 adminApi.getCategories(),
                 adminApi.getCourses(),
+                adminApi.getStudents(),
                 adminApi.getStats()
             ]);
-            setData(prev => ({ ...prev, categories, courses, stats }));
+            setData(prev => ({ ...prev, categories, courses, students, stats }));
         } catch (err) {
             console.error("Error loading data:", err);
         } finally {
@@ -73,7 +75,8 @@ export default function AdminDashboardPage() {
         { id: "categories", label: "Categories", icon: "📁" },
         { id: "courses", label: "Courses", icon: "📚" },
         { id: "lessons", label: "Lessons", icon: "🎬" },
-        { id: "quizzes", label: "Quizzes", icon: "🧠" }
+        { id: "quizzes", label: "Quizzes", icon: "🧠" },
+        { id: "students", label: "Students", icon: "👥" }
     ];
 
     return (
@@ -138,6 +141,7 @@ export default function AdminDashboardPage() {
                         {activeTab === "courses" && <CoursesSection courses={data.courses} categories={data.categories} refresh={loadInitialData} />}
                         {activeTab === "lessons" && <LessonsSection courses={data.courses} refresh={loadInitialData} />}
                         {activeTab === "quizzes" && <QuizzesSection courses={data.courses} />}
+                        {activeTab === "students" && <StudentsSection students={data.students} courses={data.courses} refresh={loadInitialData} />}
                     </motion.div>
                 </AnimatePresence>
             </div>
@@ -664,6 +668,143 @@ function QuizzesSection({ courses }) {
                     </div>
                 </div>
             )}
+        </div>
+    );
+}
+
+function StudentsSection({ students, courses, refresh }) {
+    const [selectedStudent, setSelectedStudent] = useState(null);
+    const [studentDetail, setStudentDetail] = useState(null);
+    const [loading, setLoading] = useState(false);
+
+    const handleViewDetail = async (student) => {
+        setSelectedStudent(student);
+        setLoading(true);
+        try {
+            const detail = await adminApi.getStudentProgress(student.id);
+            setStudentDetail(detail);
+        } catch (err) {
+            console.error(err);
+        } finally {
+            setLoading(false);
+        }
+    };
+
+    return (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '2rem' }}>
+            <div style={{ display: 'grid', gridTemplateColumns: selectedStudent ? '1fr 1.5fr' : '1fr', gap: '2rem', transition: 'all 0.3s ease' }}>
+                {/* Students List */}
+                <div style={{ backgroundColor: 'var(--card-bg)', borderRadius: '24px', border: '1px solid var(--border)', overflow: 'hidden' }}>
+                    <table style={tableStyle}>
+                        <thead>
+                            <tr style={tableHeaderStyle}>
+                                <th style={{ padding: '1.5rem' }}>Student</th>
+                                <th>Contact</th>
+                                <th>Enrolled</th>
+                                <th>Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {students.length > 0 ? students.map(student => (
+                                <tr key={student.id} style={{ ...tableRowStyle, backgroundColor: selectedStudent?.id === student.id ? 'rgba(var(--saffron-rgb), 0.05)' : 'transparent' }}>
+                                    <td style={{ padding: '1.2rem 1.5rem' }}>
+                                        <div style={{ fontWeight: '700', color: 'var(--foreground)' }}>{student.full_name || 'Anonymous Soul'}</div>
+                                        <div style={{ fontSize: '0.8rem', opacity: 0.6 }}>ID: {student.id.slice(0, 8)}...</div>
+                                    </td>
+                                    <td>
+                                        <div style={{ fontSize: '0.9rem' }}>{student.email}</div>
+                                        <div style={{ fontSize: '0.8rem', color: 'var(--sandalwood)' }}>{student.mobile || 'No Mobile'}</div>
+                                    </td>
+                                    <td style={{ textAlign: 'center' }}>
+                                        <span style={{ fontWeight: '800', color: 'var(--maroon)' }}>{student.enrollments?.length || 0}</span>
+                                    </td>
+                                    <td>
+                                        <button onClick={() => handleViewDetail(student)} style={{ ...deleteBtnStyle, color: 'var(--saffron)' }}>View Progress</button>
+                                    </td>
+                                </tr>
+                            )) : (
+                                <tr>
+                                    <td colSpan="4" style={{ padding: '3rem', textAlign: 'center', opacity: 0.5 }}>No students have embarked on the journey yet.</td>
+                                </tr>
+                            )}
+                        </tbody>
+                    </table>
+                </div>
+
+                {/* Student Details (Progress Report) */}
+                {selectedStudent && (
+                    <motion.div
+                        initial={{ opacity: 0, x: 20 }}
+                        animate={{ opacity: 1, x: 0 }}
+                        style={{ backgroundColor: 'var(--card-bg)', padding: '2.5rem', borderRadius: '24px', border: '1px solid var(--border)' }}
+                    >
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '2rem' }}>
+                            <div>
+                                <h3 style={{ color: 'var(--maroon)', fontSize: '1.8rem', marginBottom: '0.3rem' }}>Progress Report</h3>
+                                <p style={{ fontWeight: '600' }}>{selectedStudent.full_name}</p>
+                            </div>
+                            <button onClick={() => setSelectedStudent(null)} style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: '1.5rem' }}>✕</button>
+                        </div>
+
+                        {loading ? (
+                            <div style={{ padding: '3rem', textAlign: 'center' }}>Gathering wisdom artifacts...</div>
+                        ) : (
+                            <div style={{ display: 'flex', flexDirection: 'column', gap: '2rem' }}>
+                                {/* Course Specific Progress */}
+                                {courses.map(course => {
+                                    const enrollment = selectedStudent.enrollments?.find(e => e.course_id === course.id);
+                                    if (!enrollment) return null;
+
+                                    const courseProgress = studentDetail?.progress.filter(p => p.lessons.course_id === course.id) || [];
+                                    const completedLessons = courseProgress.filter(p => p.is_completed).length;
+                                    const totalLessonsInCourse = courseProgress.length > 0 ? courseProgress.length : 0; // This is a simplification
+
+                                    return (
+                                        <div key={course.id} style={{ padding: '1.5rem', borderRadius: '16px', border: '1px solid var(--border)', backgroundColor: 'var(--background)' }}>
+                                            <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '1rem' }}>
+                                                <h4 style={{ fontWeight: '700' }}>{course.title}</h4>
+                                                <span style={{
+                                                    fontSize: '0.75rem', padding: '4px 8px', borderRadius: '4px',
+                                                    backgroundColor: enrollment.status === 'completed' ? 'var(--gold)' : 'rgba(0,0,0,0.05)',
+                                                    color: enrollment.status === 'completed' ? 'white' : 'inherit'
+                                                }}>
+                                                    {enrollment.status.toUpperCase()}
+                                                </span>
+                                            </div>
+
+                                            {/* Progress Bar placeholder - assuming we have lesson counts */}
+                                            <div style={{ marginBottom: '1rem' }}>
+                                                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.85rem', marginBottom: '0.5rem', opacity: 0.7 }}>
+                                                    <span>Course Progress</span>
+                                                    <span>{completedLessons} lessons completed</span>
+                                                </div>
+                                                <div style={{ width: '100%', height: '8px', backgroundColor: 'rgba(0,0,0,0.05)', borderRadius: '4px', overflow: 'hidden' }}>
+                                                    <div style={{ width: '50%', height: '100%', backgroundColor: 'var(--saffron)', borderRadius: '4px' }}></div>
+                                                </div>
+                                            </div>
+
+                                            {/* Certificate Info */}
+                                            {studentDetail?.certificates.find(c => c.course_id === course.id) ? (
+                                                <div style={{ display: 'flex', alignItems: 'center', gap: '10px', fontSize: '0.85rem', color: '#10b981' }}>
+                                                    <span>📜 Certificate Issued</span>
+                                                    <span>•</span>
+                                                    <span>{new Date(studentDetail.certificates.find(c => c.course_id === course.id).issue_date).toLocaleDateString()}</span>
+                                                </div>
+                                            ) : enrollment.status === 'completed' ? (
+                                                <Button size="small" variant="outline" style={{ padding: '6px 12px', fontSize: '0.8rem' }}>Issue Certificate</Button>
+                                            ) : null}
+                                        </div>
+                                    );
+                                })}
+
+                                {selectedStudent.enrollments?.length === 0 && (
+                                    <p style={{ opacity: 0.5, textAlign: 'center' }}>This student has not yet enrolled in any wisdom paths.</p>
+                                )}
+                            </div>
+                        )}
+                    </motion.div>
+                )}
+            </div>
         </div>
     );
 }

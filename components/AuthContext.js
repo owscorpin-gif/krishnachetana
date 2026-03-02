@@ -10,10 +10,12 @@ export const AuthProvider = ({ children }) => {
     const [user, setUser] = useState(null);
     const [isLoading, setIsLoading] = useState(true);
     const router = useRouter();
-    const AUTH_VERSION = "1.0.2-proactive-check";
+    const AUTH_VERSION = "1.2.0-real-auth";
+    const USE_MOCK_AUTH = false; // Mock mode disabled as requested
 
     // Helper to check if Supabase is reachable without triggering SDK overlays
     const checkConnectivity = async () => {
+        if (USE_MOCK_AUTH) return true; // Always "reachable" in mock mode
         try {
             const controller = new AbortController();
             const timeoutId = setTimeout(() => controller.abort(), 3000); // 3 second timeout
@@ -35,6 +37,14 @@ export const AuthProvider = ({ children }) => {
     useEffect(() => {
         // Check for active session
         const getSession = async () => {
+            if (USE_MOCK_AUTH) {
+                const mockSession = localStorage.getItem('mock_admin_session');
+                if (mockSession) {
+                    setUser(JSON.parse(mockSession));
+                }
+                setIsLoading(false);
+                return;
+            }
             const { data: { session } } = await supabase.auth.getSession();
             if (session) {
                 setUser(session.user);
@@ -44,21 +54,27 @@ export const AuthProvider = ({ children }) => {
 
         getSession();
 
-        // Listen for auth state changes
-        const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
-            setUser(session?.user ?? null);
-            setIsLoading(false);
-        });
+        if (!USE_MOCK_AUTH) {
+            const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+                setUser(session?.user ?? null);
+                setIsLoading(false);
+            });
 
+            return () => {
+                subscription.unsubscribe();
+            };
+        }
+    }, []); // Only run on mount to set up session and listener
+
+    useEffect(() => {
         // --- Admin Inactivity Logout Logic ---
+        if (USE_MOCK_AUTH) return; // Disable inactivity for mock mode maintenance
+
         let logoutTimer;
         const INACTIVITY_LIMIT = 30 * 60 * 1000; // 30 minutes
 
         const resetTimer = () => {
             if (logoutTimer) clearTimeout(logoutTimer);
-
-            // Only set timer if user is logged in AND is an admin
-            // We check metadata directly to be safe
             if (user?.user_metadata?.is_admin === true) {
                 logoutTimer = setTimeout(() => {
                     console.log("Admin inactivity detected. Logging out...");
@@ -67,7 +83,6 @@ export const AuthProvider = ({ children }) => {
             }
         };
 
-        // Events to listen for activity
         const events = ['mousedown', 'mousemove', 'keypress', 'scroll', 'touchstart'];
 
         if (user?.user_metadata?.is_admin === true) {
@@ -76,14 +91,32 @@ export const AuthProvider = ({ children }) => {
         }
 
         return () => {
-            subscription.unsubscribe();
             if (logoutTimer) clearTimeout(logoutTimer);
             events.forEach(event => document.removeEventListener(event, resetTimer));
         };
-    }, [user]); // Re-run when user changes to catch admin status
+    }, [user]); // Re-run when user changes to manage timers
 
     const login = async (email, password, redirectPath = "/dashboard") => {
         try {
+            if (USE_MOCK_AUTH) {
+                // Mock Admin Credentials
+                if (email === 'syamacandradas.nrsm@gmail.com' && password === 'admin123') {
+                    const mockUser = {
+                        id: 'mock-admin-id',
+                        email: email,
+                        user_metadata: {
+                            full_name: 'Admin (Maintenance Mode)',
+                            is_admin: true
+                        }
+                    };
+                    setUser(mockUser);
+                    localStorage.setItem('mock_admin_session', JSON.stringify(mockUser));
+                    if (redirectPath) router.push(redirectPath);
+                    return { data: { user: mockUser }, error: null };
+                }
+                return { data: null, error: { message: "Invalid credentials (Mock Mode Active)" } };
+            }
+
             // Check connectivity BEFORE calling SDK to avoid SDK-triggered Dev Overlays
             const isReachable = await checkConnectivity();
             if (!isReachable) {
@@ -224,6 +257,12 @@ export const AuthProvider = ({ children }) => {
     };
 
     const logout = async () => {
+        if (USE_MOCK_AUTH) {
+            localStorage.removeItem('mock_admin_session');
+            setUser(null);
+            router.push("/");
+            return;
+        }
         const { error } = await supabase.auth.signOut();
         if (error) console.error("Logout error:", error.message);
         setUser(null);
