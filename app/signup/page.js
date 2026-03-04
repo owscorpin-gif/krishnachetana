@@ -22,8 +22,12 @@ export default function SignupPage() {
 
         try {
             const result = await signup(name, email, password);
-            if (result?.confirmationRequired) {
+            if (result?.error) {
+                setError(result.error.message);
+            } else if (result?.confirmationRequired) {
                 setConfirmationSent(true);
+            } else {
+                router.push("/dashboard");
             }
         } catch (err) {
             setError(err.message || "Failed to create account. Please try again.");

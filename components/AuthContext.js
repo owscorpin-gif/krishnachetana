@@ -3,284 +3,258 @@
 import React, { createContext, useContext, useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabase";
+import { sanitizeInput } from "@/lib/api_security";
+import { trackLoginAttempt, resetLoginAttempts, logGeoLogin, detectSuspiciousActivity, sendSecurityEmail } from "@/app/security_actions";
+import { recordSession } from "@/app/session_actions";
 
 const AuthContext = createContext();
 
 export const AuthProvider = ({ children }) => {
     const [user, setUser] = useState(null);
+    const [profile, setProfile] = useState(null);
+    const [enrollments, setEnrollments] = useState([]);
     const [isLoading, setIsLoading] = useState(true);
     const router = useRouter();
-    const AUTH_VERSION = "1.2.0-real-auth";
-    const USE_MOCK_AUTH = false; // Mock mode disabled as requested
+    const AUTH_VERSION = "2.0.0-ssr-rbac";
 
-    // Helper to check if Supabase is reachable without triggering SDK overlays
-    const checkConnectivity = async () => {
-        if (USE_MOCK_AUTH) return true; // Always "reachable" in mock mode
+    const fetchProfileData = async (userId) => {
         try {
-            const controller = new AbortController();
-            const timeoutId = setTimeout(() => controller.abort(), 3000); // 3 second timeout
+            // 1. Fetch Profile
+            const { data: profileData, error: profileError } = await supabase
+                .from('profiles')
+                .select('*')
+                .eq('id', userId)
+                .single();
 
-            const response = await fetch(`${process.env.NEXT_PUBLIC_SUPABASE_URL}/auth/v1/health`, {
-                method: 'GET',
-                signal: controller.signal,
-                cache: 'no-store'
-            });
+            if (profileError) throw profileError;
+            setProfile(profileData);
 
-            clearTimeout(timeoutId);
-            return response.ok;
+            // 2. Fetch Enrollments to determine Paid status
+            const { data: enrollData, error: enrollError } = await supabase
+                .from('enrollments')
+                .select('course_id, status')
+                .eq('user_id', userId)
+                .eq('status', 'active');
+
+            if (enrollError) throw enrollError;
+            setEnrollments(enrollData || []);
+
         } catch (err) {
-            console.warn("Connectivity check failed:", err.message);
-            return false;
+            console.error("Error fetching auth data:", err.message);
         }
     };
 
     useEffect(() => {
-        // Check for active session
-        const getSession = async () => {
-            if (USE_MOCK_AUTH) {
-                const mockSession = localStorage.getItem('mock_admin_session');
-                if (mockSession) {
-                    setUser(JSON.parse(mockSession));
-                }
-                setIsLoading(false);
-                return;
-            }
+        // Handle session and profile on mount
+        const initAuth = async () => {
             const { data: { session } } = await supabase.auth.getSession();
-            if (session) {
+            if (session?.user) {
                 setUser(session.user);
+                await fetchProfileData(session.user.id);
             }
             setIsLoading(false);
         };
 
-        getSession();
+        initAuth();
 
-        if (!USE_MOCK_AUTH) {
-            const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
-                setUser(session?.user ?? null);
-                setIsLoading(false);
-            });
+        const { data: { subscription } } = supabase.auth.onAuthStateChange(async (event, session) => {
+            const currentUser = session?.user ?? null;
+            setUser(currentUser);
 
-            return () => {
-                subscription.unsubscribe();
-            };
-        }
-    }, []); // Only run on mount to set up session and listener
+            if (currentUser) {
+                await fetchProfileData(currentUser.id);
 
-    useEffect(() => {
-        // --- Admin Inactivity Logout Logic ---
-        if (USE_MOCK_AUTH) return; // Disable inactivity for mock mode maintenance
+                // Record session for account sharing prevention
+                if (event === 'SIGNED_IN' && session) {
+                    let sid = document.cookie.split('; ').find(row => row.startsWith('kc_session_id='))?.split('=')[1];
+                    if (!sid) {
+                        sid = crypto.randomUUID();
+                        document.cookie = `kc_session_id=${sid}; path=/; max-age=${60 * 60 * 24 * 30}; SameSite=Lax; Secure`;
+                    }
 
-        let logoutTimer;
-        const INACTIVITY_LIMIT = 30 * 60 * 1000; // 30 minutes
-
-        const resetTimer = () => {
-            if (logoutTimer) clearTimeout(logoutTimer);
-            if (user?.user_metadata?.is_admin === true) {
-                logoutTimer = setTimeout(() => {
-                    console.log("Admin inactivity detected. Logging out...");
-                    logout();
-                }, INACTIVITY_LIMIT);
+                    await recordSession(
+                        currentUser.id,
+                        sid,
+                        navigator.userAgent,
+                        'client-side'
+                    );
+                }
+            } else {
+                setProfile(null);
+                setEnrollments([]);
             }
-        };
 
-        const events = ['mousedown', 'mousemove', 'keypress', 'scroll', 'touchstart'];
+            setIsLoading(false);
 
-        if (user?.user_metadata?.is_admin === true) {
-            events.forEach(event => document.addEventListener(event, resetTimer));
-            resetTimer(); // Start initial timer
-        }
+            // Protective redirect for specific events
+            if (event === 'SIGNED_OUT') {
+                router.push('/');
+            }
+        });
 
         return () => {
-            if (logoutTimer) clearTimeout(logoutTimer);
-            events.forEach(event => document.removeEventListener(event, resetTimer));
+            subscription.unsubscribe();
         };
-    }, [user]); // Re-run when user changes to manage timers
+    }, []);
 
-    const login = async (email, password, redirectPath = "/dashboard") => {
+    // --- Authentication Actions ---
+
+    const login = async (email, password, captchaToken) => {
         try {
-            if (USE_MOCK_AUTH) {
-                // Mock Admin Credentials
-                if (email === 'syamacandradas.nrsm@gmail.com' && password === 'admin123') {
-                    const mockUser = {
-                        id: 'mock-admin-id',
-                        email: email,
-                        user_metadata: {
-                            full_name: 'Admin (Maintenance Mode)',
-                            is_admin: true
-                        }
-                    };
-                    setUser(mockUser);
-                    localStorage.setItem('mock_admin_session', JSON.stringify(mockUser));
-                    if (redirectPath) router.push(redirectPath);
-                    return { data: { user: mockUser }, error: null };
-                }
-                return { data: null, error: { message: "Invalid credentials (Mock Mode Active)" } };
+            const sEmail = sanitizeInput(email);
+
+            // 0. Verify CAPTCHA (placeholder)
+            if (!captchaToken || captchaToken.length <= 5) {
+                return { data: null, error: { message: "CAPTCHA verification failed." } };
             }
 
-            // Check connectivity BEFORE calling SDK to avoid SDK-triggered Dev Overlays
-            const isReachable = await checkConnectivity();
-            if (!isReachable) {
-                return {
-                    data: null,
-                    error: { message: "Network Error: Could not reach the authentication server. Please check your internet or Supabase project status." }
-                };
-            }
-
-            const response = await supabase.auth.signInWithPassword({
-                email,
-                password,
-            }).catch(fetchErr => {
-                return { error: { message: "Failed to fetch. Please check your connection." } };
-            });
-
-            const { data, error } = response || { error: { message: "Authentication failed" } };
+            // 1. Authenticate with Supabase
+            const { data, error } = await supabase.auth.signInWithPassword({ email: sEmail, password });
 
             if (error) {
+                // Tracking failed attempt
+                const lockStatus = await trackLoginAttempt(sEmail, 'client-side');
+                if (lockStatus.locked) {
+                    return { data: null, error: { message: `Account locked due to too many failed attempts. Try again after ${new Date(lockStatus.unlockAt).toLocaleTimeString()}.` } };
+                }
                 return { data: null, error };
             }
 
-            if (redirectPath) {
-                router.push(redirectPath);
-            }
+            // 2. Log geo-location and detect suspicious activity
+            const ip = data.user?.last_sign_in_ip || '';
+            await logGeoLogin(data.user.id, ip);
+            await detectSuspiciousActivity(data.user.id, ip);
+
+            // 3. Clear attempts on success
+            await resetLoginAttempts(sEmail);
             return { data, error: null };
         } catch (err) {
-            console.error("Login critical catch:", err);
-            return { data: null, error: { message: err.message || "An unexpected error occurred." } };
+            console.error("Auth Exception:", err);
+            return { data: null, error: { message: "Something went wrong. Please try again." } };
         }
     };
 
     const signup = async (name, email, password) => {
         try {
-            const isReachable = await checkConnectivity();
-            if (!isReachable) {
-                return {
-                    data: null,
-                    error: { message: "Network Error: Could not reach the authentication server." }
-                };
-            }
-
-            const response = await supabase.auth.signUp({
-                email,
+            const sName = sanitizeInput(name);
+            const sEmail = sanitizeInput(email);
+            const { data, error } = await supabase.auth.signUp({
+                email: sEmail,
                 password,
                 options: {
                     data: {
-                        full_name: name,
+                        full_name: sName,
                         avatar_url: `https://api.dicebear.com/7.x/avataaars/svg?seed=${email}`
                     }
                 }
-            }).catch(fetchErr => {
-                return { error: { message: "Failed to fetch. Please check your connection." } };
             });
-
-            const { data, error } = response || { error: { message: "Signup failed" } };
-
-            if (error) {
-                return { data: null, error };
-            }
-
-            // If session is null, Supabase requires email confirmation
-            if (!data.session) {
-                return { data, error: null, confirmationRequired: true };
-            }
-
-            router.push("/dashboard");
-            return { data, error: null, confirmationRequired: false };
+            if (error) return { data: null, error };
+            return { data, error: null, confirmationRequired: !data.session };
         } catch (err) {
-            console.error("Signup critical catch:", err);
-            return { data: null, error: { message: err.message || "An unexpected error occurred." } };
+            console.error("Signup Exception:", err);
+            return { data: null, error: { message: "Something went wrong. Please try again." } };
         }
     };
 
-    // --- Admin OTP Methods ---
-
-    const sendAdminOtp = async (email) => {
+    const signInWithGoogle = async () => {
         try {
-            const isReachable = await checkConnectivity();
-            if (!isReachable) {
-                return { success: false, error: "Network Error: Could not reach the authentication server. Use Password login fallback instead." };
-            }
+            const { data, error } = await supabase.auth.signInWithOAuth({
+                provider: 'google',
+                options: {
+                    redirectTo: `${window.location.origin}/auth/callback`
+                }
+            });
+            return { data, error };
+        } catch (err) {
+            console.error("OAuth Exception:", err);
+            return { data: null, error: { message: "Something went wrong. Please try again." } };
+        }
+    };
 
-            // Explicitly handle potential fetch failures before they trigger dev overlay
-            const response = await supabase.auth.signInWithOtp({
+    const sendOtp = async (email) => {
+        try {
+            const { data, error } = await supabase.auth.signInWithOtp({
                 email,
                 options: {
-                    shouldCreateUser: false,
-                    emailRedirectTo: window.location.origin + '/admin/dashboard'
+                    emailRedirectTo: `${window.location.origin}/auth/callback`,
+                    shouldCreateUser: false
                 }
-            }).catch(fetchErr => {
-                // This catch handles network-level errors (like Failed to fetch) 
-                // BEFORE they bubble up to the main try/catch which Next.js might overlay
-                return { error: { message: fetchErr.message || "Network error. Please use password login." } };
             });
-
-            const { error } = response || { error: { message: "Unknown error" } };
-
-            if (error) {
-                console.error("Supabase signInWithOtp error:", error);
-                const errorMsg = error.message || (typeof error === 'object' ? JSON.stringify(error) : String(error));
-                return { success: false, error: errorMsg };
-            }
-            return { success: true };
+            return { success: !error, error: error?.message };
         } catch (err) {
-            console.error("sendAdminOtp critical catch:", err);
-            return { success: false, error: err.message || "An unexpected error occurred." };
+            console.error("OTP Exception:", err);
+            return { success: false, error: "Something went wrong. Please try again." };
         }
     };
 
-    const verifyAdminOtp = async (email, token) => {
+    const verifyOtp = async (email, token, type = 'magiclink') => {
         try {
-            // 'magiclink' type covers the 6-digit numeric OTP code sent via email
             const { data, error } = await supabase.auth.verifyOtp({
                 email,
                 token,
-                type: 'magiclink'
+                type
             });
-
-            if (error) {
-                console.error("Supabase verifyOtp error:", error);
-                const errorMsg = error.message || (typeof error === 'object' ? JSON.stringify(error) : String(error));
-                return { success: false, error: errorMsg };
-            }
-
-            // Ensure the verified user is actually an admin
-            if (data.user?.user_metadata?.is_admin !== true) {
-                await logout();
-                return { success: false, error: "Access Denied: You do not have Admin privileges." };
-            }
-
-            router.push("/admin/dashboard");
+            if (error) throw error;
             return { success: true, user: data.user };
         } catch (err) {
-            console.error("verifyAdminOtp caught error:", err);
-            return { success: false, error: err.message || "An unexpected error occurred." };
+            console.error("Verify OTP Exception:", err);
+            return { success: false, error: "Something went wrong. Please try again." };
         }
     };
-
+    // Change password and send security email notification
+    const changePassword = async (newPassword) => {
+        try {
+            const { data, error } = await supabase.auth.updateUser({ password: newPassword });
+            if (error) {
+                return { success: false, error };
+            }
+            // Send email notification (placeholder)
+            if (profile?.email) {
+                await sendSecurityEmail(profile.email, 'PASSWORD_CHANGE');
+            }
+            return { success: true };
+        } catch (err) {
+            console.error('Change password error:', err);
+            return { success: false, error: err };
+        }
+    };
     const logout = async () => {
-        if (USE_MOCK_AUTH) {
-            localStorage.removeItem('mock_admin_session');
-            setUser(null);
-            router.push("/");
-            return;
-        }
-        const { error } = await supabase.auth.signOut();
-        if (error) console.error("Logout error:", error.message);
+        await supabase.auth.signOut();
         setUser(null);
-        router.push("/");
+        setProfile(null);
+        setEnrollments([]);
     };
 
-    const isAdmin = !!(user?.user_metadata?.is_admin === true);
+    // --- RBAC Helpers ---
+
+    const roles = {
+        isGuest: !user,
+        isFreeUser: !!user && enrollments.length === 0 && profile?.role !== 'admin',
+        isPaidUser: !!user && enrollments.length > 0 && profile?.role !== 'admin',
+        isAdmin: profile?.role === 'admin'
+    };
+
+    const isEnrolledIn = (courseId) => {
+        return enrollments.some(e => e.course_id === courseId);
+    };
 
     return (
         <AuthContext.Provider value={{
             user,
-            isAdmin,
+            profile,
+            enrollments,
             isLoading,
+            ...roles,
+            isEnrolledIn,
             login,
             signup,
             logout,
-            sendAdminOtp,
-            verifyAdminOtp
+            signInWithGoogle,
+            sendOtp,
+            verifyOtp,
+            // Legacy aliases for backward compatibility if needed
+            sendAdminOtp: sendOtp,
+            verifyAdminOtp: verifyOtp
         }}>
             {children}
         </AuthContext.Provider>

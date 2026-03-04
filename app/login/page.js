@@ -9,6 +9,7 @@ import { motion } from "framer-motion";
 export default function LoginPage() {
     const [email, setEmail] = useState("");
     const [password, setPassword] = useState("");
+    const [captchaToken, setCaptchaToken] = useState("");
     const [error, setError] = useState(null);
     const [isLoading, setIsLoading] = useState(false);
     const { login } = useAuth();
@@ -19,7 +20,19 @@ export default function LoginPage() {
         setIsLoading(true);
 
         try {
-            await login(email, password);
+            // Simulated CAPTCHA check for placeholder validation
+            if (!captchaToken || captchaToken.length < 6) {
+                setError("Please complete the CAPTCHA verification (enter at least 6 characters).");
+                setIsLoading(false);
+                return;
+            }
+
+            const { data, error } = await login(email, password, captchaToken);
+            if (error) {
+                setError(error.message);
+            } else {
+                router.push("/dashboard");
+            }
         } catch (err) {
             setError(err.message || "Failed to sign in. Please check your credentials.");
         } finally {
@@ -43,6 +56,7 @@ export default function LoginPage() {
                     }}
                 >
                     <h1 style={{ marginBottom: '1rem', color: 'var(--maroon)' }}>Sign In</h1>
+
                     <p style={{ color: 'var(--sandalwood)', marginBottom: '2.5rem', fontSize: '0.95rem' }}>
                         Welcome back to your spiritual journey.
                     </p>
@@ -102,6 +116,27 @@ export default function LoginPage() {
                                     color: 'var(--foreground)'
                                 }}
                                 placeholder="••••••••"
+                                disabled={isLoading}
+                            />
+                        </div>
+
+                        {/* Mock CAPTCHA input for Advanced Security Phase */}
+                        <div style={{ marginBottom: '2rem' }}>
+                            <label style={{ display: 'block', marginBottom: '0.5rem', fontSize: '0.9rem', fontWeight: '600' }}>Verification</label>
+                            <input
+                                type="text"
+                                required
+                                value={captchaToken}
+                                onChange={(e) => setCaptchaToken(e.target.value)}
+                                style={{
+                                    width: '100%',
+                                    padding: '0.8rem 1rem',
+                                    borderRadius: '12px',
+                                    border: '1px solid var(--border)',
+                                    backgroundColor: 'var(--background)',
+                                    color: 'var(--foreground)'
+                                }}
+                                placeholder="Enter any 6+ characters to simulate CAPTCHA"
                                 disabled={isLoading}
                             />
                         </div>

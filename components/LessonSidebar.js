@@ -7,7 +7,8 @@ export default function LessonSidebar({ course, lessons, progress = {} }) {
     const { slug, lessonId } = useParams();
 
     const getStatusIcon = (lesson, index) => {
-        const isCompleted = progress[lesson.id]?.isCompleted;
+        const prog = progress[lesson.id];
+        const isCompleted = prog?.is_completed;
         const isCurrent = lesson.id === lessonId;
 
         if (isCompleted) return "✅";
@@ -17,7 +18,12 @@ export default function LessonSidebar({ course, lessons, progress = {} }) {
         if (course.unlock_mode === "progressive") {
             if (index === 0) return "🔓";
             const prevLesson = lessons[index - 1];
-            if (progress[prevLesson.id]?.isCompleted) return "🔓";
+            const prevProg = progress[prevLesson.id];
+
+            const isPrevCompleted = prevProg?.is_completed;
+            const isPrevQuizPassed = prevLesson.quiz_required ? prevProg?.quizPassed : true;
+
+            if (isPrevCompleted && isPrevQuizPassed) return "🔓";
             return "🔒";
         }
 
@@ -28,7 +34,12 @@ export default function LessonSidebar({ course, lessons, progress = {} }) {
         if (course.unlock_mode !== "progressive") return false;
         if (index === 0) return false;
         const prevLesson = lessons[index - 1];
-        return !progress[prevLesson.id]?.isCompleted;
+        const prevProg = progress[prevLesson.id];
+
+        const isPrevCompleted = prevProg?.is_completed;
+        const isPrevQuizPassed = prevLesson.quiz_required ? prevProg?.quizPassed : true;
+
+        return !(isPrevCompleted && isPrevQuizPassed);
     };
 
     return (
@@ -70,7 +81,7 @@ export default function LessonSidebar({ course, lessons, progress = {} }) {
                                 </div>
                             ) : (
                                 <Link
-                                    href={`/courses/${slug}/${lesson.id}`}
+                                    href={`/courses/${slug}/${lesson.id}${lesson.token ? `?token=${lesson.token}` : ''}`}
                                     style={{
                                         padding: '1rem 1.5rem',
                                         display: 'flex',

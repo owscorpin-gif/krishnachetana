@@ -7,6 +7,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { Button } from "@/components/Button";
 import SectionHeading from "@/components/SectionHeading";
 import { adminApi } from "@/lib/adminApi";
+import * as securityActions from "@/app/security_actions";
 
 export default function AdminDashboardPage() {
     const { user, isAdmin, isLoading: authLoading } = useAuth();
@@ -76,7 +77,8 @@ export default function AdminDashboardPage() {
         { id: "courses", label: "Courses", icon: "📚" },
         { id: "lessons", label: "Lessons", icon: "🎬" },
         { id: "quizzes", label: "Quizzes", icon: "🧠" },
-        { id: "students", label: "Students", icon: "👥" }
+        { id: "students", label: "Students", icon: "👥" },
+        { id: "security", label: "Security", icon: "🛡️" }
     ];
 
     return (
@@ -142,6 +144,7 @@ export default function AdminDashboardPage() {
                         {activeTab === "lessons" && <LessonsSection courses={data.courses} refresh={loadInitialData} />}
                         {activeTab === "quizzes" && <QuizzesSection courses={data.courses} />}
                         {activeTab === "students" && <StudentsSection students={data.students} courses={data.courses} refresh={loadInitialData} />}
+                        {activeTab === "security" && <SecuritySection />}
                     </motion.div>
                 </AnimatePresence>
             </div>
@@ -178,7 +181,7 @@ function OverviewSection({ data }) {
 }
 
 function CategoriesSection({ categories, refresh }) {
-    const [newItem, setNewItem] = useState({ name: '', slug: '', description: '', icon: '' });
+    const [newItem, setNewItem] = useState({ name: '', slug: '', description: '' });
     const [loading, setLoading] = useState(false);
 
     const handleSubmit = async (e) => {
@@ -186,7 +189,7 @@ function CategoriesSection({ categories, refresh }) {
         setLoading(true);
         try {
             await adminApi.createCategory(newItem);
-            setNewItem({ name: '', slug: '', description: '', icon: '' });
+            setNewItem({ name: '', slug: '', description: '' });
             refresh();
         } catch (err) {
             alert("Error creating category: " + err.message);
@@ -225,12 +228,6 @@ function CategoriesSection({ categories, refresh }) {
                         readOnly
                         style={{ ...inputStyle, backgroundColor: 'rgba(0,0,0,0.05)' }}
                     />
-                    <input
-                        placeholder="Icon (Emoji)"
-                        value={newItem.icon}
-                        onChange={e => setNewItem({ ...newItem, icon: e.target.value })}
-                        style={inputStyle}
-                    />
                     <textarea
                         placeholder="Description"
                         value={newItem.description}
@@ -248,7 +245,6 @@ function CategoriesSection({ categories, refresh }) {
                 <table style={tableStyle}>
                     <thead>
                         <tr style={tableHeaderStyle}>
-                            <th>Icon</th>
                             <th>Name</th>
                             <th>Slug</th>
                             <th>Actions</th>
@@ -257,7 +253,6 @@ function CategoriesSection({ categories, refresh }) {
                     <tbody>
                         {categories.map(cat => (
                             <tr key={cat.id} style={tableRowStyle}>
-                                <td style={{ fontSize: '1.5rem' }}>{cat.icon}</td>
                                 <td style={{ fontWeight: '700' }}>{cat.name}</td>
                                 <td style={{ opacity: 0.6 }}>{cat.slug}</td>
                                 <td>
@@ -279,11 +274,26 @@ function CoursesSection({ courses, categories, refresh }) {
     });
     const [loading, setLoading] = useState(false);
 
+    // Helper to convert Google Drive share links to direct image links
+    const formatImageUrl = (url) => {
+        if (!url) return "";
+        if (url.includes("drive.google.com")) {
+            const fileIdMatch = url.match(/\/file\/d\/([^\/]+)/) || url.match(/id=([^\/&]+)/);
+            if (fileIdMatch && fileIdMatch[1]) {
+                return `https://drive.google.com/uc?export=view&id=${fileIdMatch[1]}`;
+            }
+        }
+        return url;
+    };
+
     const handleSubmit = async (e) => {
         e.preventDefault();
         setLoading(true);
         try {
-            await adminApi.createCourse(newItem);
+            await adminApi.createCourse({
+                ...newItem,
+                image_url: formatImageUrl(newItem.image_url)
+            });
             setNewItem({
                 title: '', slug: '', category_id: '', course_type: 'free', unlock_mode: 'open',
                 teacher: '', price: 'Free', image_url: '', description: ''
@@ -369,7 +379,7 @@ function CoursesSection({ courses, categories, refresh }) {
                             style={inputStyle}
                         />
                         <input
-                            placeholder="Image URL (Unsplash/Imgur)"
+                            placeholder="Image URL (Drive link OK)"
                             value={newItem.image_url}
                             onChange={e => setNewItem({ ...newItem, image_url: e.target.value })}
                             style={inputStyle}
@@ -391,6 +401,7 @@ function CoursesSection({ courses, categories, refresh }) {
             <table style={tableStyle}>
                 <thead>
                     <tr style={tableHeaderStyle}>
+                        <th style={{ width: '80px' }}>Thumbnail</th>
                         <th>Course</th>
                         <th>Category</th>
                         <th>Type</th>
@@ -401,6 +412,29 @@ function CoursesSection({ courses, categories, refresh }) {
                 <tbody>
                     {courses.map(course => (
                         <tr key={course.id} style={tableRowStyle}>
+                            <td style={{ padding: '0.5rem' }}>
+                                <div style={{
+                                    width: '60px',
+                                    height: '34px',
+                                    borderRadius: '4px',
+                                    overflow: 'hidden',
+                                    backgroundColor: 'rgba(255,255,255,0.05)',
+                                    display: 'flex',
+                                    alignItems: 'center',
+                                    justifyContent: 'center'
+                                }}>
+                                    {course.image_url ? (
+                                        <img
+                                            src={formatImageUrl(course.image_url)}
+                                            alt={course.title}
+                                            style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                                            onError={(e) => { e.target.style.display = 'none'; e.target.parentElement.innerHTML = '📚'; }}
+                                        />
+                                    ) : (
+                                        <span>📚</span>
+                                    )}
+                                </div>
+                            </td>
                             <td style={{ fontWeight: '700' }}>{course.title}</td>
                             <td>{course.categories?.name || 'N/A'}</td>
                             <td>
@@ -852,4 +886,238 @@ const deleteBtnStyle = {
     cursor: 'pointer',
     fontWeight: '600',
     fontSize: '0.85rem'
+};
+
+function SecuritySection() {
+    const [logs, setLogs] = useState([]);
+    const [blockedIps, setBlockedIps] = useState([]);
+    const [attempts, setAttempts] = useState([]);
+    const [activeSessions, setActiveSessions] = useState([]);
+    const [isLoading, setIsLoading] = useState(true);
+
+    const loadData = async () => {
+        setIsLoading(true);
+        try {
+            const [l, b, a, s] = await Promise.all([
+                securityActions.getSecurityLogs(30),
+                securityActions.getBlockedIps(),
+                securityActions.getLoginAttempts(),
+                securityActions.getActiveSessions(50)
+            ]);
+            setLogs(l);
+            setBlockedIps(b);
+            setAttempts(a);
+            setActiveSessions(s);
+        } catch (err) {
+            console.error("Security data error:", err);
+        } finally {
+            setIsLoading(false);
+        }
+    };
+
+    useEffect(() => {
+        loadData();
+    }, []);
+
+    const handleUnblock = async (ip) => {
+        if (!confirm(`Unblock IP ${ip}?`)) return;
+        const res = await securityActions.unblockIp(ip);
+        if (res.success) loadData();
+        else alert(res.error);
+    };
+
+    const handleUnlock = async (email) => {
+        if (!confirm(`Unlock account ${email}?`)) return;
+        const res = await securityActions.unlockAccount(email);
+        if (res.success) loadData();
+        else alert(res.error);
+    };
+
+    if (isLoading) return <p style={{ textAlign: 'center', padding: '3rem' }}>Fetching security intelligence...</p>;
+
+    return (
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(350px, 1fr))', gap: '2rem' }}>
+
+            {/* Real-time Logs */}
+            <div style={securityCardStyle}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingRight: '1rem', borderBottom: '1px solid var(--border)', backgroundColor: 'rgba(var(--saffron-rgb), 0.02)' }}>
+                    <h3 style={{ ...securityHeaderStyle, borderBottom: 'none' }}>🛡️ Threat Intelligence</h3>
+                    <Button variant="outline" style={{ padding: '6px 12px', fontSize: '0.8rem' }} onClick={async () => {
+                        try {
+                            await adminApi.exportSecurityLogs();
+                        } catch (err) {
+                            alert(err.message);
+                        }
+                    }}>
+                        📥 Export CSV
+                    </Button>
+                </div>
+                <div style={scrollContainerStyle}>
+                    {logs.map(log => (
+                        <div key={log.id} style={logItemStyle}>
+                            <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '0.5rem' }}>
+                                <span style={{
+                                    fontSize: '10px',
+                                    fontWeight: '800',
+                                    padding: '2px 6px',
+                                    borderRadius: '4px',
+                                    backgroundColor: log.severity === 'high' ? 'rgba(239, 68, 68, 0.1)' : 'rgba(107, 114, 128, 0.1)',
+                                    color: log.severity === 'high' ? '#ef4444' : '#6b7280'
+                                }}>{log.event_type}</span>
+                                <span style={{ fontSize: '10px', opacity: 0.5 }}>{new Date(log.created_at).toLocaleTimeString()}</span>
+                            </div>
+                            <div style={{ fontSize: '0.8rem', fontWeight: '600' }}>{log.ip_address || 'Internal'}</div>
+                            <pre style={{ fontSize: '10px', marginTop: '0.4rem', color: 'var(--sandalwood)', whiteSpace: 'pre-wrap' }}>
+                                {JSON.stringify(log.metadata, null, 2)}
+                            </pre>
+                        </div>
+                    ))}
+                    {logs.length === 0 && <p style={{ textAlign: 'center', opacity: 0.5, padding: '2rem' }}>Peace prevails. No threats detected.</p>}
+                </div>
+            </div>
+
+            {/* Blocked IPs */}
+            <div style={securityCardStyle}>
+                <h3 style={securityHeaderStyle}>🚫 Perimeter Defense (Blocked IPs)</h3>
+                <div style={scrollContainerStyle}>
+                    {blockedIps.map(block => (
+                        <div key={block.id} style={{ ...logItemStyle, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                            <div>
+                                <div style={{ fontWeight: '700' }}>{block.ip_address}</div>
+                                <div style={{ fontSize: '11px', opacity: 0.6 }}>Blocked: {new Date(block.blocked_at).toLocaleDateString()}</div>
+                                <div style={{ fontSize: '10px', fontStyle: 'italic', marginTop: '2px' }}>{block.reason}</div>
+                            </div>
+                            <button onClick={() => handleUnblock(block.ip_address)} style={unblockBtnStyle}>Unblock</button>
+                        </div>
+                    ))}
+                    {blockedIps.length === 0 && <p style={{ textAlign: 'center', opacity: 0.5, padding: '2rem' }}>Gateway is open to all souls.</p>}
+                </div>
+            </div>
+
+            {/* Locked Accounts */}
+            <div style={securityCardStyle}>
+                <h3 style={securityHeaderStyle}>🔐 Account Fortification</h3>
+                <div style={scrollContainerStyle}>
+                    {attempts.filter(a => a.is_locked).map(lock => (
+                        <div key={lock.id} style={{ ...logItemStyle, borderLeft: '3px solid var(--maroon)' }}>
+                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                                <div style={{ fontWeight: '700' }}>{lock.email}</div>
+                                <button onClick={() => handleUnlock(lock.email)} style={unblockBtnStyle}>Unlock</button>
+                            </div>
+                            <div style={{ fontSize: '11px', marginTop: '4px' }}>
+                                Attempts: <span style={{ color: 'var(--maroon)', fontWeight: '800' }}>{lock.attempt_count}</span>
+                            </div>
+                            <div style={{ fontSize: '10px', opacity: 0.6, marginTop: '2px' }}>
+                                Unlocks: {new Date(lock.unlock_at).toLocaleString()}
+                            </div>
+                        </div>
+                    ))}
+                    {attempts.filter(a => a.is_locked).length === 0 && <p style={{ textAlign: 'center', opacity: 0.5, padding: '2rem' }}>All students are freely exploring.</p>}
+                </div>
+            </div>
+
+            {/* Active Sessions Tracking */}
+            <div style={{ ...securityCardStyle, gridColumn: '1 / -1' }}>
+                <h3 style={securityHeaderStyle}>📍 Live Sessions & Device Tracking</h3>
+                <div style={{ padding: '1rem', overflowX: 'auto' }}>
+                    <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.85rem' }}>
+                        <thead>
+                            <tr style={{ borderBottom: '1px solid var(--border)', textAlign: 'left' }}>
+                                <th style={{ padding: '0.8rem' }}>User</th>
+                                <th style={{ padding: '0.8rem' }}>Device Info</th>
+                                <th style={{ padding: '0.8rem' }}>IP Address</th>
+                                <th style={{ padding: '0.8rem' }}>Suspicious Score</th>
+                                <th style={{ padding: '0.8rem' }}>Last Active</th>
+                                <th style={{ padding: '0.8rem' }}>Status</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {activeSessions.map(session => (
+                                <tr key={session.id} style={{ borderBottom: '1px solid var(--border)' }}>
+                                    <td style={{ padding: '0.8rem' }}>
+                                        <div style={{ fontWeight: '700' }}>{session.profiles?.full_name || 'Unknown'}</div>
+                                        <div style={{ fontSize: '0.7rem', opacity: 0.6 }}>{session.profiles?.email}</div>
+                                    </td>
+                                    <td style={{ padding: '0.8rem', maxWidth: '300px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                                        {session.device_info}
+                                    </td>
+                                    <td style={{ padding: '0.8rem' }}>{session.ip_address}</td>
+                                    <td style={{ padding: '0.8rem' }}>
+                                        <div style={{
+                                            padding: '4px 8px',
+                                            borderRadius: '6px',
+                                            display: 'inline-block',
+                                            fontWeight: '700',
+                                            backgroundColor: session.suspicious_score > 50 ? 'rgba(239, 68, 68, 0.1)' : session.suspicious_score > 20 ? 'rgba(245, 158, 11, 0.1)' : 'rgba(16, 185, 129, 0.1)',
+                                            color: session.suspicious_score > 50 ? '#ef4444' : session.suspicious_score > 20 ? '#f59e0b' : '#10b981'
+                                        }}>
+                                            {session.suspicious_score || 0}
+                                        </div>
+                                    </td>
+                                    <td style={{ padding: '0.8rem' }}>{new Date(session.last_active_at).toLocaleString()}</td>
+                                    <td style={{ padding: '0.8rem' }}>
+                                        <span style={{
+                                            padding: '2px 8px',
+                                            borderRadius: '99px',
+                                            backgroundColor: 'rgba(16, 185, 129, 0.1)',
+                                            color: '#10b981',
+                                            fontSize: '0.7rem',
+                                            fontWeight: '800'
+                                        }}>ACTIVE</span>
+                                    </td>
+                                </tr>
+                            ))}
+                        </tbody>
+                    </table>
+                    {activeSessions.length === 0 && <p style={{ textAlign: 'center', opacity: 0.5, padding: '2rem' }}>No active sessions recorded.</p>}
+                </div>
+            </div>
+        </div>
+    );
+}
+
+const securityCardStyle = {
+    backgroundColor: 'var(--card-bg)',
+    borderRadius: '24px',
+    border: '1px solid var(--border)',
+    overflow: 'hidden',
+    display: 'flex',
+    flexDirection: 'column',
+    maxHeight: '600px'
+};
+
+const securityHeaderStyle = {
+    padding: '1.5rem',
+    borderBottom: '1px solid var(--border)',
+    fontSize: '1.1rem',
+    color: 'var(--maroon)',
+    fontWeight: '700',
+    backgroundColor: 'rgba(var(--saffron-rgb), 0.02)'
+};
+
+const scrollContainerStyle = {
+    padding: '1rem',
+    overflowY: 'auto',
+    flex: 1
+};
+
+const logItemStyle = {
+    padding: '1rem',
+    borderRadius: '12px',
+    border: '1px solid var(--border)',
+    marginBottom: '1rem',
+    backgroundColor: 'var(--background)',
+    transition: 'transform 0.2s ease'
+};
+
+const unblockBtnStyle = {
+    backgroundColor: 'transparent',
+    border: '1px solid var(--maroon)',
+    color: 'var(--maroon)',
+    padding: '4px 10px',
+    borderRadius: '6px',
+    fontSize: '11px',
+    fontWeight: '700',
+    cursor: 'pointer',
+    transition: 'all 0.2s ease'
 };

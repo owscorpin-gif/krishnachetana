@@ -7,9 +7,18 @@ CREATE TABLE IF NOT EXISTS profiles (
     mobile TEXT,
     email TEXT,
     avatar_url TEXT,
+    role TEXT DEFAULT 'student' CHECK (role IN ('student', 'admin')),
     created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
     updated_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
 );
+
+-- Ensure 'role' column exists (in case table was created previously without it)
+DO $$
+BEGIN
+    IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name='profiles' AND column_name='role') THEN
+        ALTER TABLE public.profiles ADD COLUMN role TEXT DEFAULT 'student' CHECK (role IN ('student', 'admin'));
+    END IF;
+END $$;
 
 -- 2. Enrollments Table
 CREATE TABLE IF NOT EXISTS enrollments (
@@ -36,51 +45,85 @@ ALTER TABLE profiles ENABLE ROW LEVEL SECURITY;
 ALTER TABLE enrollments ENABLE ROW LEVEL SECURITY;
 ALTER TABLE certificates ENABLE ROW LEVEL SECURITY;
 
--- 5. Policies
+-- 6. Policies
+-- 5. Helper Functions
+CREATE OR REPLACE FUNCTION public.is_admin() 
+RETURNS BOOLEAN 
+LANGUAGE plpgsql 
+SECURITY DEFINER 
+SET search_path = public
+AS $$
+BEGIN
+  RETURN EXISTS (
+    SELECT 1 FROM public.profiles 
+    WHERE id = auth.uid() AND role = 'admin'
+  );
+END;
+$$;
+
+-- 6. Clean and Recreate Policies
+DROP POLICY IF EXISTS "Profiles are viewable by owner and admins" ON profiles;
+DROP POLICY IF EXISTS "Admins can manage all profiles" ON profiles;
+DROP POLICY IF EXISTS "Enrollments are viewable by owner and admins" ON enrollments;
+DROP POLICY IF EXISTS "Admins can manage all enrollments" ON enrollments;
+DROP POLICY IF EXISTS "Certificates are viewable by everyone" ON certificates;
+DROP POLICY IF EXISTS "Admins can manage all certificates" ON certificates;
+
+-- Profiles Policies
 CREATE POLICY "Profiles are viewable by owner and admins" ON profiles
-    FOR SELECT USING (auth.uid() = id OR (auth.jwt() -> 'user_metadata' ->> 'is_admin')::boolean = true);
+    FOR SELECT USING (auth.uid() = id OR public.is_admin());
 
 CREATE POLICY "Admins can manage all profiles" ON profiles
-    FOR ALL USING ((auth.jwt() -> 'user_metadata' ->> 'is_admin')::boolean = true);
+    FOR ALL USING (public.is_admin());
 
+-- Enrollments Policies
 CREATE POLICY "Enrollments are viewable by owner and admins" ON enrollments
-    FOR SELECT USING (auth.uid() = user_id OR (auth.jwt() -> 'user_metadata' ->> 'is_admin')::boolean = true);
+    FOR SELECT USING (auth.uid() = user_id OR public.is_admin());
 
 CREATE POLICY "Admins can manage all enrollments" ON enrollments
-    FOR ALL USING ((auth.jwt() -> 'user_metadata' ->> 'is_admin')::boolean = true);
+    FOR ALL USING (public.is_admin());
 
+-- Certificates Policies
 CREATE POLICY "Certificates are viewable by everyone" ON certificates
     FOR SELECT USING (true);
 
 CREATE POLICY "Admins can manage all certificates" ON certificates
-    FOR ALL USING ((auth.jwt() -> 'user_metadata' ->> 'is_admin')::boolean = true);
+    FOR ALL USING (public.is_admin());
 
--- 6. Trigger to create profile on signup
+-- 7. Trigger to create profile on signup
 CREATE OR REPLACE FUNCTION public.handle_new_user()
 RETURNS TRIGGER AS $$
 BEGIN
-  INSERT INTO public.profiles (id, full_name, email, mobile)
+  INSERT INTO public.profiles (id, full_name, email, mobile, role)
   VALUES (
     new.id, 
     new.raw_user_meta_data->>'full_name', 
     new.email,
-    new.raw_user_meta_data->>'mobile'
+    new.raw_user_meta_data->>'mobile',
+    COALESCE(new.raw_user_meta_data->>'role', 'student')
   );
   RETURN NEW;
 END;
 $$ LANGUAGE plpgsql SECURITY DEFINER;
 
--- DROP TRIGGER IF EXISTS on_auth_user_created ON auth.users;
--- CREATE TRIGGER on_auth_user_created
---   AFTER INSERT ON auth.users
---   FOR EACH ROW EXECUTE FUNCTION public.handle_new_user();
+DROP TRIGGER IF EXISTS on_auth_user_created ON auth.users;
+CREATE TRIGGER on_auth_user_created
+  AFTER INSERT ON auth.users
+  FOR EACH ROW EXECUTE FUNCTION public.handle_new_user();
 
--- 7. Backfill existing users into profiles
-INSERT INTO public.profiles (id, email, full_name, mobile)
+-- 8. Backfill existing users into profiles
+INSERT INTO public.profiles (id, email, full_name, mobile, role)
 SELECT 
     id, 
     email, 
     raw_user_meta_data->>'full_name', 
-    raw_user_meta_data->>'mobile'
+    raw_user_meta_data->>'mobile',
+    CASE 
+        WHEN (raw_user_meta_data->>'is_admin')::boolean = true THEN 'admin'
+        ELSE 'student'
+    END
 FROM auth.users
-ON CONFLICT (id) DO NOTHING;
+ON CONFLICT (id) DO UPDATE SET
+    role = EXCLUDED.role,
+    full_name = COALESCE(profiles.full_name, EXCLUDED.full_name),
+    mobile = COALESCE(profiles.mobile, EXCLUDED.mobile);

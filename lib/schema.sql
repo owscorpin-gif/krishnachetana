@@ -85,6 +85,11 @@ LANGUAGE plpgsql
 SECURITY DEFINER
 AS $$
 BEGIN
+  -- Authorization Check
+  IF NOT public.is_admin() THEN
+    RAISE EXCEPTION 'Unauthorized';
+  END IF;
+
   RETURN QUERY SELECT COUNT(*)::bigint FROM auth.users;
 END;
 $$;

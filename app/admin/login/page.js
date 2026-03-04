@@ -14,19 +14,20 @@ export default function AdminLoginPage() {
     const [isPasswordMode, setIsPasswordMode] = useState(true); // Default to Password mode due to OTP service issues
     const [error, setError] = useState("");
     const [isLoading, setIsLoading] = useState(false);
+    const [is2FAInProgress, setIs2FAInProgress] = useState(false);
+    const [rawError, setRawError] = useState(null);
     const { login, sendAdminOtp, verifyAdminOtp, user, isAdmin } = useAuth();
     const router = useRouter();
 
     // If already an admin, go to dashboard
     useEffect(() => {
-        if (user && isAdmin) {
-            // Only push if we're not actually switching routes yet
-            // This adds a small guard against infinite redirect loops
+        // ONLY redirect if they are fully logged in AND we are not in the middle of a 2FA flow
+        if (user && isAdmin && !is2FAInProgress && step !== 2) {
             if (window.location.pathname !== '/admin/dashboard') {
                 router.push("/admin/dashboard");
             }
         }
-    }, [user, isAdmin, router]);
+    }, [user, isAdmin, router, step, is2FAInProgress]);
 
     const handleSendOTP = async (e) => {
         e.preventDefault();
@@ -50,6 +51,7 @@ export default function AdminLoginPage() {
         const result = await verifyAdminOtp(email, otp);
         if (!result.success) {
             setError(result.error || "Invalid OTP code. Please try again.");
+            setRawError(result.rawError);
         }
         // Success redirection happens in verifyAdminOtp or useEffect
         setIsLoading(false);
@@ -59,9 +61,11 @@ export default function AdminLoginPage() {
         e.preventDefault();
         setError("");
         setIsLoading(true);
+        setIs2FAInProgress(true); // GESTURE START: Lock the redirect immediately
 
         try {
-            // Step 1: Verify Password
+            console.log("Starting Admin Password Verification for:", email);
+            // Step 1: Verify Password (don't redirect yet)
             const { data, error: loginError } = await login(email, password, null);
 
             if (loginError) {
@@ -70,21 +74,17 @@ export default function AdminLoginPage() {
                 return;
             }
 
-            // Step 2: Ensure user is admin
-            if (data.user?.user_metadata?.is_admin !== true) {
-                setError("Access Denied: You do not have Admin privileges.");
-                await logout(); // Clear non-admin session
-                setIsLoading(false);
-                return;
-            }
-
-            // Step 3: Trigger OTP
+            // Step 2: Trigger OTP
+            console.log("Password verified, triggering OTP...");
             const otpResult = await sendAdminOtp(email);
             if (otpResult.success) {
                 setIsPasswordMode(false);
                 setStep(2);
+                alert("Credentials verified. An 8-digit code has been sent to your email.");
             } else {
-                setError(otpResult.error || "Failed to send 2FA code. Please try again.");
+                setIs2FAInProgress(false); // Unlock redirect so they can see error or retry
+                setError(`Password OK, but OTP failed: ${otpResult.error || "Check your Supabase Auth limits."}`);
+                setRawError(otpResult.rawError);
             }
         } catch (err) {
             console.error("handlePasswordLogin error:", err);
@@ -127,8 +127,8 @@ export default function AdminLoginPage() {
 
                     <p style={{ color: 'rgba(255,255,255,0.6)', marginBottom: '2.5rem', fontSize: '0.85rem' }}>
                         {isPasswordMode
-                            ? "Step 1: Enter Admin Credentials"
-                            : (step === 2 ? "Step 2: Enter 8-digit Access Code" : "Enter your Admin email.")
+                            ? "Authenticate via Admin Credentials"
+                            : "Enter the verification code sent to your email."
                         }
                     </p>
 
@@ -142,7 +142,15 @@ export default function AdminLoginPage() {
                             marginBottom: '1.5rem',
                             fontSize: '0.85rem'
                         }}>
-                            {error}
+                            <div>{error}</div>
+                            {rawError && (
+                                <details style={{ marginTop: '0.5rem', fontSize: '0.7rem', color: 'rgba(255,100,100,0.6)', cursor: 'pointer' }}>
+                                    <summary>View Debug Info</summary>
+                                    <pre style={{ textAlign: 'left', background: 'rgba(0,0,0,0.3)', padding: '0.5rem', marginTop: '0.3rem', overflow: 'auto', maxHeight: '100px' }}>
+                                        {JSON.stringify(rawError, null, 2)}
+                                    </pre>
+                                </details>
+                            )}
                         </div>
                     )}
 
@@ -233,7 +241,7 @@ export default function AdminLoginPage() {
                                 style={{ textAlign: 'left' }}
                             >
                                 <div style={{ marginBottom: '2rem' }}>
-                                    <label style={{ display: 'block', marginBottom: '0.5rem', fontSize: '0.8rem', textTransform: 'uppercase', letterSpacing: '0.05rem', opacity: 0.7 }}>8-Digit OTP Code</label>
+                                    <label style={{ display: 'block', marginBottom: '0.5rem', fontSize: '0.8rem', textTransform: 'uppercase', letterSpacing: '0.05rem', opacity: 0.7 }}>Verification Code (OTP)</label>
                                     <input
                                         type="text"
                                         required
@@ -241,13 +249,37 @@ export default function AdminLoginPage() {
                                         value={otp}
                                         onChange={(e) => setOtp(e.target.value.replace(/\D/g, ''))}
                                         style={{ ...inputStyle, textAlign: 'center', fontSize: '1.5rem', letterSpacing: '0.2rem' }}
-                                        placeholder="00000000"
+                                        placeholder="········"
                                         disabled={isLoading}
                                     />
+                                    <p style={{ fontSize: '0.7rem', color: 'rgba(255,255,255,0.4)', marginTop: '0.5rem' }}>
+                                        Check your email for a 6 or 8 digit code.
+                                    </p>
                                 </div>
                                 <Button type="submit" variant="primary" style={{ width: '100%', backgroundColor: 'var(--gold)', color: '#120D0A' }} disabled={isLoading}>
                                     {isLoading ? "Verifying..." : "Authorize & Enter"}
                                 </Button>
+
+                                <div style={{ marginTop: '1.5rem', textAlign: 'center' }}>
+                                    <button
+                                        type="button"
+                                        onClick={async () => {
+                                            setError("");
+                                            setIsLoading(true);
+                                            const res = await sendAdminOtp(email);
+                                            if (res.success) {
+                                                alert("New code sent!");
+                                            } else {
+                                                setError(res.error || "Failed to resend code.");
+                                            }
+                                            setIsLoading(false);
+                                        }}
+                                        style={{ background: 'none', border: 'none', color: 'var(--gold)', cursor: 'pointer', fontSize: '0.8rem', opacity: 0.6 }}
+                                        disabled={isLoading}
+                                    >
+                                        Didn't get a code? Resend
+                                    </button>
+                                </div>
                                 <button
                                     type="button"
                                     onClick={() => {
@@ -264,7 +296,7 @@ export default function AdminLoginPage() {
                 </motion.div>
 
                 <p style={{ textAlign: 'center', marginTop: '2rem', fontSize: '0.75rem', color: 'rgba(255,255,255,0.3)', fontStyle: 'italic' }}>
-                    Access restricted to core members with "is_admin" metadata.
+                    Access restricted to authorized Admin accounts.
                 </p>
             </div>
         </main>

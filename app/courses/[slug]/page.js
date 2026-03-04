@@ -1,33 +1,45 @@
-"use client";
-
-import { use, useState, useEffect } from "react";
+import { createClient } from "@/lib/supabase/server";
 import { publicApi } from "@/lib/publicApi";
 import { Button } from "@/components/Button";
 import Link from "next/link";
+import { generateLessonToken } from "@/lib/security";
+import { redirect } from "next/navigation";
 
-export default function CourseDetail({ params }) {
-    const resolvedParams = use(params);
-    const [course, setCourse] = useState(null);
-    const [isLoading, setIsLoading] = useState(true);
+export default async function CourseDetail({ params }) {
+    const { slug } = await params;
+    const supabase = await createClient();
 
-    useEffect(() => {
-        loadCourse();
-    }, [resolvedParams.slug]);
+    // 1. Fetch Session & Profile
+    const { data: { user } } = await supabase.auth.getUser();
 
-    const loadCourse = async () => {
-        setIsLoading(true);
-        try {
-            const data = await publicApi.getCourseBySlug(resolvedParams.slug);
-            setCourse(data);
-        } catch (err) {
-            console.error(err);
-        } finally {
-            setIsLoading(false);
-        }
-    };
+    let profile = null;
+    let enrollments = [];
+    if (user) {
+        const { data: profileData } = await supabase
+            .from('profiles')
+            .select('role')
+            .eq('id', user.id)
+            .single();
+        profile = profileData;
 
-    if (isLoading) {
-        return <div className="container" style={{ paddingTop: '150px', textAlign: 'center' }}>Loading course details...</div>;
+        const { data: enrollData } = await supabase
+            .from('enrollments')
+            .select('course_id')
+            .eq('user_id', user.id)
+            .eq('status', 'active');
+        enrollments = enrollData || [];
+    }
+
+    const isAdmin = profile?.role === 'admin';
+    const isGuest = !user;
+    const isEnrolledIn = (courseId) => enrollments.some(e => e.course_id === courseId);
+
+    // 2. Fetch Course Data
+    let course = null;
+    try {
+        course = await publicApi.getCourseBySlug(slug);
+    } catch (err) {
+        console.error(err);
     }
 
     if (!course) {
@@ -38,6 +50,18 @@ export default function CourseDetail({ params }) {
             </div>
         );
     }
+
+    const isEnrolled = isEnrolledIn(course.id);
+    const isFree = course.price === "Free" || !course.price || course.price === "0";
+
+    // 3. Generate tokens for each lesson if user is logged in
+    const lessonsWithTokens = await Promise.all((course.lessons || []).map(async (lesson) => {
+        let token = null;
+        if (user) {
+            token = await generateLessonToken(user.id, lesson.id);
+        }
+        return { ...lesson, token };
+    }));
 
     return (
         <main style={{ paddingTop: 'var(--nav-height)' }}>
@@ -87,8 +111,12 @@ export default function CourseDetail({ params }) {
 
                     <h2 style={{ fontFamily: 'var(--font-serif)', fontSize: '2rem', marginBottom: '1.5rem' }}>Curriculum</h2>
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-                        {course.lessons?.length > 0 ? course.lessons.map((lesson, i) => (
-                            <Link key={lesson.id} href={`/courses/${course.slug}/${lesson.id}`} style={{ textDecoration: 'none' }}>
+                        {lessonsWithTokens.length > 0 ? lessonsWithTokens.map((lesson, i) => (
+                            <Link
+                                key={lesson.id}
+                                href={`/courses/${course.slug}/${lesson.id}${lesson.token ? `?token=${lesson.token}` : ''}`}
+                                style={{ textDecoration: 'none' }}
+                            >
                                 <div style={{
                                     padding: '1.5rem',
                                     backgroundColor: 'var(--card-bg)',
@@ -103,9 +131,9 @@ export default function CourseDetail({ params }) {
                                     <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
                                         <span style={{ fontSize: '0.8rem', opacity: 0.5, color: 'var(--foreground)' }}>Video</span>
                                         {lesson.is_free_preview ? (
-                                            <span style={{ fontSize: '0.75rem', backgroundColor: 'var(--saffron-light)', color: 'var(--maroon)', padding: '2px 8px', borderRadius: '4px', fontWeight: '700' }}>FREE</span>
+                                            <span style={{ fontSize: '0.75rem', backgroundColor: 'var(--saffron-light)', color: 'var(--maroon)', padding: '2px 8px', borderRadius: '4px', fontWeight: '700' }}>FREE PREVIEW</span>
                                         ) : (
-                                            <span style={{ opacity: 0.5 }}>🔒</span>
+                                            <span style={{ opacity: 0.5 }}>{!isEnrolled && !isAdmin ? '🔒' : '✅'}</span>
                                         )}
                                     </div>
                                 </div>
@@ -141,14 +169,26 @@ export default function CourseDetail({ params }) {
                             {course.price || 'Free'}
                         </h3>
 
-                        <Link href={course.lessons?.length > 0 ? `/courses/${course.slug}/${course.lessons[0].id}` : '#'}>
+                        {isGuest ? (
+                            <Link href="/login">
+                                <Button variant="primary" style={{ width: '100%', marginBottom: '1rem' }}>
+                                    Login to Enroll
+                                </Button>
+                            </Link>
+                        ) : isEnrolled || isAdmin ? (
+                            <Link href={lessonsWithTokens.length > 0 ? `/courses/${course.slug}/${lessonsWithTokens[0].id}${lessonsWithTokens[0].token ? `?token=${lessonsWithTokens[0].token}` : ''}` : '#'}>
+                                <Button variant="primary" style={{ width: '100%', marginBottom: '1rem' }}>
+                                    Start Learning
+                                </Button>
+                            </Link>
+                        ) : (
                             <Button variant="primary" style={{ width: '100%', marginBottom: '1rem' }}>
-                                {course.price === "Free" || !course.price ? "Start Learning" : "Enroll Now"}
+                                {isFree ? "Enroll for Free" : "Enroll Now"}
                             </Button>
-                        </Link>
+                        )}
 
                         <p style={{ fontSize: '0.85rem', opacity: 0.6, marginBottom: '2rem' }}>
-                            30-Day Money-Back Guarantee
+                            {isFree ? "Instant access to all lessons" : "30-Day Money-Back Guarantee"}
                         </p>
 
                         <ul style={{ textAlign: 'left', listStyle: 'none', padding: 0, fontSize: '0.9rem', opacity: 0.8 }}>

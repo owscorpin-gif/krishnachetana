@@ -1,99 +1,47 @@
-"use client";
-
-import { use, useState, useEffect } from "react";
-import YouTubePlayer from "@/components/YouTubePlayer";
-import LessonSidebar from "@/components/LessonSidebar";
-import QuizComponent from "@/components/QuizComponent";
+import { createClient } from "@/lib/supabase/server";
+import { publicApi } from "@/lib/publicApi";
+import { verifyLessonToken, generateLessonToken } from "@/lib/security";
+import LessonClient from "./LessonClient";
 import Link from "next/link";
 import { Button } from "@/components/Button";
-import { useAuth } from "@/components/AuthContext";
-import { publicApi } from "@/lib/publicApi";
+import { redirect } from "next/navigation";
 
-// Helper to extract YouTube ID
-const getYoutubeId = (url) => {
-    if (!url) return null;
-    const regExp = /^.*(youtu.be\/|v\/|u\/\w\/|embed\/|watch\?v=|\&v=)([^#\&\?]*).*/;
-    const match = url.match(regExp);
-    return (match && match[2].length === 11) ? match[2] : null;
-};
+export default async function LessonPage({ params, searchParams }) {
+    const { slug, lessonId } = await params;
+    const { token } = await searchParams;
+    const supabase = await createClient();
 
-export default function LessonPage({ params }) {
-    const resolvedParams = use(params);
-    const { slug, lessonId } = resolvedParams;
-    const { user } = useAuth();
+    // 1. Fetch Session & Profile
+    const { data: { user } } = await supabase.auth.getUser();
 
-    const [lessonData, setLessonData] = useState(null);
-    const [progress, setProgress] = useState({});
-    const [isLoading, setIsLoading] = useState(true);
+    let profile = null;
+    let enrollments = [];
+    if (user) {
+        const { data: profileData } = await supabase
+            .from('profiles')
+            .select('role')
+            .eq('id', user.id)
+            .single();
+        profile = profileData;
 
-    useEffect(() => {
-        loadLesson();
-        // Load progress from localStorage for now (will sync with DB later if needed)
-        const storedProgress = localStorage.getItem(`progress_${slug}`);
-        if (storedProgress) {
-            setProgress(JSON.parse(storedProgress));
-        }
-    }, [slug, lessonId]);
+        const { data: enrollData } = await supabase
+            .from('enrollments')
+            .select('course_id')
+            .eq('user_id', user.id)
+            .eq('status', 'active');
+        enrollments = enrollData || [];
+    }
 
-    const loadLesson = async () => {
-        setIsLoading(true);
-        try {
-            const data = await publicApi.getLessonByCourseAndLessonSlug(slug, lessonId);
-            setLessonData(data);
-        } catch (err) {
-            console.error(err);
-        } finally {
-            setIsLoading(false);
-        }
-    };
+    const isAdmin = profile?.role === 'admin';
+    const isGuest = !user;
+    const isEnrolledIn = (courseId) => enrollments.some(e => e.course_id === courseId);
 
-    const updateProgress = (percentage, currentTime) => {
-        const newProgress = {
-            ...progress,
-            [lessonId]: {
-                ...progress[lessonId],
-                watchPercentage: Math.max(percentage, progress[lessonId]?.watchPercentage || 0),
-                lastPosition: currentTime,
-                id: lessonId
-            }
-        };
-        setProgress(newProgress);
-        localStorage.setItem(`progress_${slug}`, JSON.stringify(newProgress));
-    };
-
-    const markAsComplete = () => {
-        const newProgress = {
-            ...progress,
-            [lessonId]: {
-                ...progress[lessonId],
-                isCompleted: true,
-                id: lessonId
-            }
-        };
-        setProgress(newProgress);
-        localStorage.setItem(`progress_${slug}`, JSON.stringify(newProgress));
-    };
-
-    const handleQuizPass = (percentage) => {
-        const newProgress = {
-            ...progress,
-            [lessonId]: {
-                ...progress[lessonId],
-                quizPassed: true,
-                isCompleted: true, // Auto-mark as complete if quiz is passed
-                id: lessonId
-            }
-        };
-        setProgress(newProgress);
-        localStorage.setItem(`progress_${slug}`, JSON.stringify(newProgress));
-    };
-
-    if (isLoading) {
-        return (
-            <div className="container" style={{ paddingTop: '150px', textAlign: 'center' }}>
-                <p>Loading lesson content...</p>
-            </div>
-        );
+    // 2. Fetch Lesson Data
+    let lessonData = null;
+    try {
+        lessonData = await publicApi.getLessonByCourseAndLessonSlug(slug, lessonId);
+    } catch (err) {
+        console.error(err);
     }
 
     if (!lessonData || !lessonData.currentLesson) {
@@ -106,115 +54,95 @@ export default function LessonPage({ params }) {
     }
 
     const { course, lessons, currentLesson } = lessonData;
+    const isEnrolled = isEnrolledIn(course.id);
+
+    // 3. SERVER-SIDE PROGRESS & SECURITY
+    // 3a. Fetch all user progress for this course
+    const { data: progressData } = await supabase
+        .from('user_progress')
+        .select('*, lessons!inner(course_id)')
+        .eq('user_id', user.id)
+        .eq('lessons.course_id', course.id);
+
+    const { data: qResults } = await supabase
+        .from('quiz_results')
+        .select('*')
+        .eq('user_id', user.id);
+
+    // Map progress to local object format { [lessonId]: { ... } }
+    const initialProgress = {};
+    (progressData || []).forEach(p => {
+        const qr = (qResults || []).find(q => q.lesson_id === p.lesson_id);
+        initialProgress[p.lesson_id] = {
+            ...p,
+            quizPassed: qr?.is_passed || false,
+            score: qr?.score || 0
+        };
+    });
+
+    // 3b. SERVER-SIDE PROGRESSION VALIDATION (Anti-Bypass)
     const currentIndex = lessons.findIndex((l) => l.id === lessonId);
-    const nextLesson = lessons[currentIndex + 1];
+    if (!isAdmin && course.unlock_mode === 'progressive' && currentIndex > 0) {
+        const prevLesson = lessons[currentIndex - 1];
+        const prevProg = initialProgress[prevLesson.id];
 
-    // Security Check: Lock logic for progressive mode
-    const isLocked = course.unlock_mode === "progressive" &&
-        currentIndex > 0 &&
-        !progress[lessons[currentIndex - 1].id]?.isCompleted;
+        const isPrevCompleted = prevProg?.is_completed;
+        const isPrevQuizPassed = prevLesson.quiz_required ? (prevProg?.quizPassed) : true;
 
-    if (isLocked) {
+        if (!isPrevCompleted || !isPrevQuizPassed) {
+            // Redirect to the previous lesson that needs completion
+            redirect(`/courses/${slug}/${prevLesson.id}?error=locked_by_progression`);
+        }
+    }
+
+    // 4. SERVER-SIDE TOKEN VALIDATION (Anti-Sharing)
+    // Only required if NOT a free preview or if logged in (strict mode)
+    if (!currentLesson.is_free_preview || !isGuest) {
+        const isValid = await verifyLessonToken(token, user?.id, lessonId);
+
+        if (!isValid && !isAdmin) {
+            // Redirect back to course overview to get a fresh token
+            redirect(`/courses/${slug}?error=invalid_token`);
+        }
+    }
+
+    // 5. RBAC Security Check (already validated by middleware/token, but good to be explicit)
+    const hasAccess = isAdmin || currentLesson.is_free_preview || isEnrolled;
+
+    if (isGuest && !currentLesson.is_free_preview) {
+        redirect(`/login?redirect=/courses/${slug}/${lessonId}`);
+    }
+
+    if (!hasAccess) {
         return (
             <div className="container" style={{ paddingTop: '150px', textAlign: 'center' }}>
-                <h2>🔒 This lesson is locked</h2>
-                <p>Please complete the previous lesson first.</p>
-                <Link href={`/courses/${slug}/${lessons[currentIndex - 1].id}`}>
-                    <Button variant="outline" style={{ marginTop: '1rem' }}>Go to previous lesson</Button>
+                <h2 style={{ fontFamily: 'var(--font-serif)', fontSize: '2rem', marginBottom: '1.5rem' }}>🔒 Enrollment Required</h2>
+                <p style={{ marginBottom: '2rem', opacity: 0.8 }}>You must be enrolled in this course to view this lesson.</p>
+                <Link href={`/courses/${course.slug}`}>
+                    <Button variant="primary">Go to Course Overview</Button>
                 </Link>
             </div>
         );
     }
 
+    // 6. Generate tokens for ALL lessons in the course for the sidebar
+    const lessonsWithTokens = await Promise.all((lessons || []).map(async (l) => {
+        let lToken = null;
+        if (user) {
+            lToken = await generateLessonToken(user.id, l.id);
+        }
+        return { ...l, token: lToken };
+    }));
+
     return (
-        <main style={{ display: 'flex', minHeight: '100vh', backgroundColor: 'var(--background)' }}>
-            <div style={{ flex: 1, padding: '2rem', maxWidth: '1200px', margin: '0 auto' }}>
-                <div style={{ marginBottom: '2rem' }}>
-                    <Link href={`/courses/${slug}`} style={{ fontSize: '0.9rem', color: 'var(--saffron)', display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '1rem' }}>
-                        ← Back to course overview
-                    </Link>
-                    <h1 style={{ fontFamily: 'var(--font-serif)', fontSize: '2.5rem', marginBottom: '0.5rem' }}>
-                        {currentLesson.title}
-                    </h1>
-                    <p style={{ opacity: 0.7 }}>Course: {course.title}</p>
-                </div>
-
-                <YouTubePlayer
-                    videoId={getYoutubeId(currentLesson.youtube_url)}
-                    initialTime={progress[lessonId]?.lastPosition || 0}
-                    onProgress={updateProgress}
-                    onComplete={markAsComplete}
-                />
-
-                <div style={{ marginTop: '3rem', backgroundColor: 'var(--card-bg)', padding: '2.5rem', borderRadius: '24px', border: '1px solid var(--border)' }}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '2rem' }}>
-                        <h2 style={{ fontFamily: 'var(--font-serif)', fontSize: '1.8rem' }}>Lesson Description</h2>
-                        {progress[lessonId]?.isCompleted ? (
-                            <span style={{
-                                backgroundColor: '#E6F4EA',
-                                color: '#1E8E3E',
-                                padding: '8px 16px',
-                                borderRadius: '99px',
-                                fontSize: '0.9rem',
-                                fontWeight: '700',
-                                display: 'flex',
-                                alignItems: 'center',
-                                gap: '8px'
-                            }}>
-                                ✅ Completed
-                            </span>
-                        ) : (
-                            <Button variant="outline" onClick={markAsComplete}>
-                                Mark as Complete
-                            </Button>
-                        )}
-                    </div>
-
-                    <p style={{ fontSize: '1.1rem', lineHeight: '1.8', opacity: 0.8 }}>
-                        {currentLesson.description || "In this lesson, we explore the core concepts and spiritual foundations relevant to this module. Please watch the full video and engage with the materials to advance to the next stage."}
-                    </p>
-
-                    {/* Quiz Section */}
-                    {currentLesson.quiz_required && !progress[lessonId]?.quizPassed && currentLesson.quiz && (
-                        <div style={{ marginTop: '3rem', paddingTop: '3rem', borderTop: '2px dashed var(--border)' }}>
-                            <div style={{ textAlign: 'center', marginBottom: '2.5rem' }}>
-                                <span style={{ color: 'var(--saffron)', fontWeight: '700', textTransform: 'uppercase', fontSize: '0.8rem', letterSpacing: '0.1em' }}>Assessment</span>
-                                <h2 style={{ fontFamily: 'var(--font-serif)', fontSize: '2rem' }}>Lesson Quiz</h2>
-                                <p style={{ opacity: 0.6 }}>Pass this quiz to unlock the next lesson.</p>
-                            </div>
-
-                            <div style={{ maxWidth: '700px', margin: '0 auto' }}>
-                                <QuizComponent quiz={currentLesson.quiz} onPass={handleQuizPass} onFail={() => { }} />
-                            </div>
-                        </div>
-                    )}
-
-                    <div style={{ marginTop: '3rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderTop: '1px solid var(--border)', paddingTop: '2rem' }}>
-                        <div>
-                            {currentIndex > 0 && (
-                                <Link href={`/courses/${slug}/${lessons[currentIndex - 1].id}`}>
-                                    <Button variant="outline">Previous Lesson</Button>
-                                </Link>
-                            )}
-                        </div>
-                        <div>
-                            {nextLesson && (
-                                <Link href={`/courses/${slug}/${nextLesson.id}`} style={{ pointerEvents: progress[lessonId]?.isCompleted ? 'auto' : 'none' }}>
-                                    <Button
-                                        variant="primary"
-                                        disabled={!progress[lessonId]?.isCompleted}
-                                        style={{ opacity: progress[lessonId]?.isCompleted ? 1 : 0.5 }}
-                                    >
-                                        Next Lesson: {nextLesson.title} →
-                                    </Button>
-                                </Link>
-                            )}
-                        </div>
-                    </div>
-                </div>
-            </div>
-
-            <LessonSidebar course={course} lessons={lessons} progress={progress} />
-        </main>
+        <LessonClient
+            course={course}
+            lessons={lessonsWithTokens}
+            currentLesson={currentLesson}
+            slug={slug}
+            lessonId={lessonId}
+            isAdmin={isAdmin}
+            initialProgress={initialProgress}
+        />
     );
 }
