@@ -1,6 +1,6 @@
 "use client";
 
-import React, { createContext, useContext, useState, useEffect } from "react";
+import React, { createContext, useContext, useState, useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabase";
 import { sanitizeInput } from "@/lib/api_security";
@@ -14,11 +14,17 @@ export const AuthProvider = ({ children }) => {
     const [profile, setProfile] = useState(null);
     const [enrollments, setEnrollments] = useState([]);
     const [isLoading, setIsLoading] = useState(true);
+    const fetchingUserIdRef = useRef(null);
     const router = useRouter();
     const AUTH_VERSION = "2.0.0-ssr-rbac";
 
+    const normalizeEmail = (email) => email?.trim().toLowerCase();
+
     const fetchProfileData = async (userId) => {
+        if (!userId || fetchingUserIdRef.current === userId) return;
+
         try {
+            fetchingUserIdRef.current = userId;
             // 1. Fetch Profile
             const { data: profileData, error: profileError } = await supabase
                 .from('profiles')
@@ -40,23 +46,20 @@ export const AuthProvider = ({ children }) => {
             setEnrollments(enrollData || []);
 
         } catch (err) {
-            console.error("Error fetching auth data:", err.message);
+            // Suppress AbortError which is usually transient during auth state syncing
+            if (err.name === 'AbortError' || err.message?.includes('Lock broken')) {
+                console.warn("[AUTH] Sync lock interrupted (transient):", err.message);
+            } else {
+                console.error("Error fetching auth data:", err.message);
+            }
+        } finally {
+            fetchingUserIdRef.current = null;
         }
     };
 
     useEffect(() => {
-        // Handle session and profile on mount
-        const initAuth = async () => {
-            const { data: { session } } = await supabase.auth.getSession();
-            if (session?.user) {
-                setUser(session.user);
-                await fetchProfileData(session.user.id);
-            }
-            setIsLoading(false);
-        };
-
-        initAuth();
-
+        // Handle session and profile purely via onAuthStateChange to avoid
+        // concurrent lock contention from redundant initAuth() calls.
         const { data: { subscription } } = supabase.auth.onAuthStateChange(async (event, session) => {
             const currentUser = session?.user ?? null;
             setUser(currentUser);
@@ -101,15 +104,16 @@ export const AuthProvider = ({ children }) => {
 
     const login = async (email, password, captchaToken) => {
         try {
-            const sEmail = sanitizeInput(email);
+            const normalizedEmail = normalizeEmail(email);
+            const sEmail = sanitizeInput(normalizedEmail);
 
-            // 0. Verify CAPTCHA (placeholder)
-            if (!captchaToken || captchaToken.length <= 5) {
+            // 0. Verify CAPTCHA token presence
+            if (!captchaToken) {
                 return { data: null, error: { message: "CAPTCHA verification failed." } };
             }
 
             // 1. Authenticate with Supabase
-            const { data, error } = await supabase.auth.signInWithPassword({ email: sEmail, password });
+            const { data, error } = await supabase.auth.signInWithPassword({ email: sEmail, password, options: { captchaToken } });
 
             if (error) {
                 // Tracking failed attempt
@@ -134,10 +138,17 @@ export const AuthProvider = ({ children }) => {
         }
     };
 
-    const signup = async (name, email, password) => {
+    const signup = async (name, email, password, captchaToken) => {
         try {
             const sName = sanitizeInput(name);
-            const sEmail = sanitizeInput(email);
+            const normalizedEmail = normalizeEmail(email);
+            const sEmail = sanitizeInput(normalizedEmail);
+
+            // 0. Verify CAPTCHA token presence
+            if (!captchaToken) {
+                return { data: null, error: { message: "CAPTCHA verification failed." } };
+            }
+
             const { data, error } = await supabase.auth.signUp({
                 email: sEmail,
                 password,
@@ -145,7 +156,8 @@ export const AuthProvider = ({ children }) => {
                     data: {
                         full_name: sName,
                         avatar_url: `https://api.dicebear.com/7.x/avataaars/svg?seed=${email}`
-                    }
+                    },
+                    captchaToken
                 }
             });
             if (error) return { data: null, error };
@@ -173,8 +185,10 @@ export const AuthProvider = ({ children }) => {
 
     const sendOtp = async (email) => {
         try {
+            const normalizedEmail = normalizeEmail(email);
+            console.log(`[AUTH] Sending OTP to: "${normalizedEmail}" (length: ${normalizedEmail?.length})`);
             const { data, error } = await supabase.auth.signInWithOtp({
-                email,
+                email: normalizedEmail,
                 options: {
                     emailRedirectTo: `${window.location.origin}/auth/callback`,
                     shouldCreateUser: false
@@ -189,8 +203,10 @@ export const AuthProvider = ({ children }) => {
 
     const verifyOtp = async (email, token, type = 'magiclink') => {
         try {
+            const normalizedEmail = normalizeEmail(email);
+            console.log(`[AUTH] Verifying OTP for: "${normalizedEmail}" (length: ${normalizedEmail?.length}), Type: ${type}, Token Length: ${token?.length}`);
             const { data, error } = await supabase.auth.verifyOtp({
-                email,
+                email: normalizedEmail,
                 token,
                 type
             });

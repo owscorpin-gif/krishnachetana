@@ -1,7 +1,9 @@
 "use client";
 
 import { useState } from "react";
+import HCaptcha from "@hcaptcha/react-hcaptcha";
 import { useAuth } from "@/components/AuthContext";
+import { useRouter } from "next/navigation";
 import { Button } from "@/components/Button";
 import Link from "next/link";
 import { motion } from "framer-motion";
@@ -13,6 +15,7 @@ export default function LoginPage() {
     const [error, setError] = useState(null);
     const [isLoading, setIsLoading] = useState(false);
     const { login } = useAuth();
+    const router = useRouter();
 
     const handleSubmit = async (e) => {
         e.preventDefault();
@@ -20,12 +23,7 @@ export default function LoginPage() {
         setIsLoading(true);
 
         try {
-            // Simulated CAPTCHA check for placeholder validation
-            if (!captchaToken || captchaToken.length < 6) {
-                setError("Please complete the CAPTCHA verification (enter at least 6 characters).");
-                setIsLoading(false);
-                return;
-            }
+
 
             const { data, error } = await login(email, password, captchaToken);
             if (error) {
@@ -120,24 +118,11 @@ export default function LoginPage() {
                             />
                         </div>
 
-                        {/* Mock CAPTCHA input for Advanced Security Phase */}
+                        {/* hCaptcha verification */}
                         <div style={{ marginBottom: '2rem' }}>
-                            <label style={{ display: 'block', marginBottom: '0.5rem', fontSize: '0.9rem', fontWeight: '600' }}>Verification</label>
-                            <input
-                                type="text"
-                                required
-                                value={captchaToken}
-                                onChange={(e) => setCaptchaToken(e.target.value)}
-                                style={{
-                                    width: '100%',
-                                    padding: '0.8rem 1rem',
-                                    borderRadius: '12px',
-                                    border: '1px solid var(--border)',
-                                    backgroundColor: 'var(--background)',
-                                    color: 'var(--foreground)'
-                                }}
-                                placeholder="Enter any 6+ characters to simulate CAPTCHA"
-                                disabled={isLoading}
+                            <HCaptcha
+                                sitekey={process.env.NEXT_PUBLIC_HCAPTCHA_SITEKEY}
+                                onVerify={(token) => setCaptchaToken(token)}
                             />
                         </div>
 
@@ -147,7 +132,7 @@ export default function LoginPage() {
                     </form>
 
                     <p style={{ fontSize: '0.9rem', color: 'var(--foreground)', opacity: 0.7 }}>
-                        Don't have an account? <Link href="/signup" style={{ color: 'var(--saffron)', fontWeight: '600' }}>Sign Up</Link>
+                        Don&apos;t have an account? <Link href="/signup" style={{ color: 'var(--saffron)', fontWeight: '600' }}>Sign Up</Link>
                     </p>
                 </motion.div>
 

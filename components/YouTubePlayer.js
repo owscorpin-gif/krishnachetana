@@ -18,6 +18,49 @@ export default function YouTubePlayer({ videoId, onProgress, onComplete, initial
     const progressIntervalRef = useRef(null);
     const hasCompletedRef = useRef(false);
 
+    const stopTracking = () => {
+        if (progressIntervalRef.current) {
+            clearInterval(progressIntervalRef.current);
+            progressIntervalRef.current = null;
+        }
+    };
+
+    const startTracking = () => {
+        if (progressIntervalRef.current) return;
+
+        progressIntervalRef.current = setInterval(() => {
+            if (playerRef.current && playerRef.current.getCurrentTime) {
+                const currentTime = playerRef.current.getCurrentTime();
+                const duration = playerRef.current.getDuration();
+
+                if (duration > 0) {
+                    const percentage = Math.floor((currentTime / duration) * 100);
+
+                    if (onProgress) {
+                        onProgress(percentage, currentTime);
+                    }
+
+                    // Auto-mark completion when >= 85%
+                    if (percentage >= 85 && !hasCompletedRef.current) {
+                        hasCompletedRef.current = true;
+                        if (onComplete) {
+                            onComplete();
+                        }
+                    }
+                }
+            }
+        }, 2000); // Track every 2 seconds
+    };
+
+    const handleStateChange = (event) => {
+        // YT.PlayerState.PLAYING = 1
+        if (event.data === 1) {
+            startTracking();
+        } else {
+            stopTracking();
+        }
+    };
+
     useEffect(() => {
         // Load YouTube IFrame API
         if (!window.YT) {
@@ -57,57 +100,12 @@ export default function YouTubePlayer({ videoId, onProgress, onComplete, initial
         }
 
         return () => {
-            if (progressIntervalRef.current) {
-                clearInterval(progressIntervalRef.current);
-            }
+            stopTracking();
             if (playerRef.current && playerRef.current.destroy) {
                 playerRef.current.destroy();
             }
         };
     }, [videoId]);
-
-    const handleStateChange = (event) => {
-        // YT.PlayerState.PLAYING = 1
-        if (event.data === 1) {
-            startTracking();
-        } else {
-            stopTracking();
-        }
-    };
-
-    const startTracking = () => {
-        if (progressIntervalRef.current) return;
-
-        progressIntervalRef.current = setInterval(() => {
-            if (playerRef.current && playerRef.current.getCurrentTime) {
-                const currentTime = playerRef.current.getCurrentTime();
-                const duration = playerRef.current.getDuration();
-
-                if (duration > 0) {
-                    const percentage = Math.floor((currentTime / duration) * 100);
-
-                    if (onProgress) {
-                        onProgress(percentage, currentTime);
-                    }
-
-                    // Auto-mark completion when >= 85%
-                    if (percentage >= 85 && !hasCompletedRef.current) {
-                        hasCompletedRef.current = true;
-                        if (onComplete) {
-                            onComplete();
-                        }
-                    }
-                }
-            }
-        }, 2000); // Track every 2 seconds
-    };
-
-    const stopTracking = () => {
-        if (progressIntervalRef.current) {
-            clearInterval(progressIntervalRef.current);
-            progressIntervalRef.current = null;
-        }
-    };
 
     return (
         <div className="youtube-player-wrapper" style={{

@@ -1,3 +1,4 @@
+'use client';
 import { useState, useEffect } from "react";
 import YouTubePlayer from "@/components/YouTubePlayer";
 import LessonSidebar from "@/components/LessonSidebar";
@@ -27,6 +28,7 @@ export default function LessonClient({
     const [isMounted, setIsMounted] = useState(false);
 
     useEffect(() => {
+        // eslint-disable-next-line react-hooks/set-state-in-effect
         setIsMounted(true);
     }, []);
 

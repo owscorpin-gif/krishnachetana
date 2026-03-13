@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useAuth } from "@/components/AuthContext";
+import HCaptcha from "@hcaptcha/react-hcaptcha";
 import { Button } from "@/components/Button";
 import Link from "next/link";
 import { motion } from "framer-motion";
@@ -13,6 +14,7 @@ export default function SignupPage() {
     const [error, setError] = useState(null);
     const [isLoading, setIsLoading] = useState(false);
     const [confirmationSent, setConfirmationSent] = useState(false);
+    const [captchaToken, setCaptchaToken] = useState("");
     const { signup } = useAuth();
 
     const handleSubmit = async (e) => {
@@ -21,7 +23,7 @@ export default function SignupPage() {
         setIsLoading(true);
 
         try {
-            const result = await signup(name, email, password);
+            const result = await signup(name, email, password, captchaToken);
             if (result?.error) {
                 setError(result.error.message);
             } else if (result?.confirmationRequired) {
@@ -55,7 +57,7 @@ export default function SignupPage() {
                         <div style={{ fontSize: '3rem', marginBottom: '1rem' }}>📬</div>
                         <h1 style={{ marginBottom: '1rem', color: 'var(--maroon)' }}>Check Your Inbox!</h1>
                         <p style={{ color: 'var(--sandalwood)', fontSize: '1rem', lineHeight: '1.7', marginBottom: '2rem' }}>
-                            We've sent a confirmation link to <strong>{email}</strong>. Please click it to activate your account and begin your spiritual journey.
+                            We&apos;ve sent a confirmation link to <strong>{email}</strong>. Please click it to activate your account and begin your spiritual journey.
                         </p>
                         <Link href="/login">
                             <Button variant="primary" style={{ width: '100%' }}>
@@ -162,6 +164,13 @@ export default function SignupPage() {
                                 }}
                                 placeholder="Min. 6 characters"
                                 disabled={isLoading}
+                            />
+                        </div>
+
+                        <div style={{ marginBottom: '2rem' }}>
+                            <HCaptcha
+                                sitekey={process.env.NEXT_PUBLIC_HCAPTCHA_SITEKEY}
+                                onVerify={(token) => setCaptchaToken(token)}
                             />
                         </div>
 

@@ -65,10 +65,10 @@ export default function QuizComponent({ quiz, onPass, onFail }) {
                     Your Score: <strong>{finalPercentage}%</strong> (Passing Score: {quiz.passingScore}%)
                 </p>
                 {passed ? (
-                    <p style={{ color: '#1E8E3E', fontWeight: '700' }}>Excellent! You've unlocked the next lesson.</p>
+                    <p style={{ color: '#1E8E3E', fontWeight: '700' }}>Excellent! You&apos;ve unlocked the next lesson.</p>
                 ) : (
                     <div>
-                        <p style={{ color: '#D93025', marginBottom: '1.5rem' }}>Don't worry, you can try again to advance.</p>
+                        <p style={{ color: '#D93025', marginBottom: '1.5rem' }}>Don&apos;t worry, you can try again to advance.</p>
                         <Button variant="outline" onClick={restartQuiz}>Retry Quiz</Button>
                     </div>
                 )}

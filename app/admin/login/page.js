@@ -3,6 +3,8 @@
 import { useState, useEffect } from "react";
 import { useAuth } from "@/components/AuthContext";
 import { Button } from "@/components/Button";
+import HCaptcha from "@hcaptcha/react-hcaptcha";
+import { useRef } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useRouter } from "next/navigation";
 
@@ -16,6 +18,8 @@ export default function AdminLoginPage() {
     const [isLoading, setIsLoading] = useState(false);
     const [is2FAInProgress, setIs2FAInProgress] = useState(false);
     const [rawError, setRawError] = useState(null);
+    const [captchaToken, setCaptchaToken] = useState("");
+    const captchaRef = useRef(null);
     const { login, sendAdminOtp, verifyAdminOtp, user, isAdmin } = useAuth();
     const router = useRouter();
 
@@ -48,7 +52,7 @@ export default function AdminLoginPage() {
         setError("");
         setIsLoading(true);
 
-        const result = await verifyAdminOtp(email, otp);
+        const result = await verifyAdminOtp(email, otp, 'email');
         if (!result.success) {
             setError(result.error || "Invalid OTP code. Please try again.");
             setRawError(result.rawError);
@@ -65,12 +69,15 @@ export default function AdminLoginPage() {
 
         try {
             console.log("Starting Admin Password Verification for:", email);
-            // Step 1: Verify Password (don't redirect yet)
-            const { data, error: loginError } = await login(email, password, null);
+            // Step 1: Verify Password (pass captchaToken)
+            const { data, error: loginError } = await login(email, password, captchaToken);
 
             if (loginError) {
                 setError(loginError.message || "Invalid email or password.");
                 setIsLoading(false);
+                // Reset captcha on failure
+                captchaRef.current?.resetCaptcha();
+                setCaptchaToken("");
                 return;
             }
 
@@ -188,6 +195,14 @@ export default function AdminLoginPage() {
                                         disabled={isLoading}
                                     />
                                 </div>
+                                <div style={{ marginBottom: '2rem' }}>
+                                    <HCaptcha
+                                        ref={captchaRef}
+                                        sitekey={process.env.NEXT_PUBLIC_HCAPTCHA_SITEKEY}
+                                        onVerify={(token) => setCaptchaToken(token)}
+                                        onExpire={() => setCaptchaToken("")}
+                                    />
+                                </div>
                                 <Button type="submit" variant="primary" style={{ width: '100%', backgroundColor: 'var(--gold)', color: '#120D0A' }} disabled={isLoading}>
                                     {isLoading ? "Authenticating..." : "Continue to Verification"}
                                 </Button>
@@ -277,7 +292,7 @@ export default function AdminLoginPage() {
                                         style={{ background: 'none', border: 'none', color: 'var(--gold)', cursor: 'pointer', fontSize: '0.8rem', opacity: 0.6 }}
                                         disabled={isLoading}
                                     >
-                                        Didn't get a code? Resend
+                                        Didn&apos;t get a code? Resend
                                     </button>
                                 </div>
                                 <button

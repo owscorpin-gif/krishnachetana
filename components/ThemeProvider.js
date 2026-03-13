@@ -8,7 +8,10 @@ export const ThemeProvider = ({ children }) => {
     const [theme, setTheme] = useState("light");
 
     useEffect(() => {
+        // Initialize theme on mount to avoid cascading render lint warning
+        // and handle hydration correctly
         const savedTheme = localStorage.getItem("theme") || "light";
+        // eslint-disable-next-line react-hooks/set-state-in-effect
         setTheme(savedTheme);
         document.documentElement.setAttribute("data-theme", savedTheme);
     }, []);

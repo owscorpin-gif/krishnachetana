@@ -43,7 +43,7 @@ export default function DashboardPage() {
                     </div>
                     <div style={{ textAlign: 'right' }}>
                         <span style={{ display: 'block', fontSize: '0.85rem', color: 'var(--sandalwood)', fontWeight: '600', textTransform: 'uppercase' }}>Daily Inspiration</span>
-                        <p style={{ fontSize: '1rem', fontStyle: 'italic', maxWidth: '300px' }}>"The soul is never born nor dies at any time."</p>
+                        <p style={{ fontSize: '1rem', fontStyle: 'italic', maxWidth: '300px' }}>&quot;The soul is never born nor dies at any time.&quot;</p>
                     </div>
                 </header>
 
