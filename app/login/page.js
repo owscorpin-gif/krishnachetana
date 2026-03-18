@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import HCaptcha from "@hcaptcha/react-hcaptcha";
+import { Turnstile } from "@marsidev/react-turnstile";
 import { useAuth } from "@/components/AuthContext";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/Button";
@@ -118,11 +118,11 @@ export default function LoginPage() {
                             />
                         </div>
 
-                        {/* hCaptcha verification */}
+                        {/* Turnstile verification */}
                         <div style={{ marginBottom: '2rem' }}>
-                            <HCaptcha
-                                sitekey={process.env.NEXT_PUBLIC_HCAPTCHA_SITEKEY}
-                                onVerify={(token) => setCaptchaToken(token)}
+                            <Turnstile
+                                siteKey={process.env.NEXT_PUBLIC_TURNSTILE_SITEKEY}
+                                onSuccess={(token) => setCaptchaToken(token)}
                             />
                         </div>
 

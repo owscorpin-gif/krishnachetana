@@ -3,7 +3,7 @@
 import { useState, useEffect } from "react";
 import { useAuth } from "@/components/AuthContext";
 import { Button } from "@/components/Button";
-import HCaptcha from "@hcaptcha/react-hcaptcha";
+import { Turnstile } from "@marsidev/react-turnstile";
 import { useRef } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useRouter } from "next/navigation";
@@ -76,7 +76,7 @@ export default function AdminLoginPage() {
                 setError(loginError.message || "Invalid email or password.");
                 setIsLoading(false);
                 // Reset captcha on failure
-                captchaRef.current?.resetCaptcha();
+                captchaRef.current?.reset();
                 setCaptchaToken("");
                 return;
             }
@@ -196,10 +196,10 @@ export default function AdminLoginPage() {
                                     />
                                 </div>
                                 <div style={{ marginBottom: '2rem' }}>
-                                    <HCaptcha
+                                    <Turnstile
                                         ref={captchaRef}
-                                        sitekey={process.env.NEXT_PUBLIC_HCAPTCHA_SITEKEY}
-                                        onVerify={(token) => setCaptchaToken(token)}
+                                        siteKey={process.env.NEXT_PUBLIC_TURNSTILE_SITEKEY}
+                                        onSuccess={(token) => setCaptchaToken(token)}
                                         onExpire={() => setCaptchaToken("")}
                                     />
                                 </div>

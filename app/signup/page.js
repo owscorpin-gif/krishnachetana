@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useAuth } from "@/components/AuthContext";
-import HCaptcha from "@hcaptcha/react-hcaptcha";
+import { Turnstile } from "@marsidev/react-turnstile";
 import { Button } from "@/components/Button";
 import Link from "next/link";
 import { motion } from "framer-motion";
@@ -168,9 +168,9 @@ export default function SignupPage() {
                         </div>
 
                         <div style={{ marginBottom: '2rem' }}>
-                            <HCaptcha
-                                sitekey={process.env.NEXT_PUBLIC_HCAPTCHA_SITEKEY}
-                                onVerify={(token) => setCaptchaToken(token)}
+                            <Turnstile
+                                siteKey={process.env.NEXT_PUBLIC_TURNSTILE_SITEKEY}
+                                onSuccess={(token) => setCaptchaToken(token)}
                             />
                         </div>
 
