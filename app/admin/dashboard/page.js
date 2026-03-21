@@ -19,6 +19,8 @@ export default function AdminDashboardPage() {
         courses: [],
         lessons: [],
         students: [],
+        teachers: [],
+        libraryItems: [],
         stats: { students: 0, courses: 0, lessons: 0 }
     });
 
@@ -39,13 +41,15 @@ export default function AdminDashboardPage() {
     const loadInitialData = async () => {
         setIsLoading(true);
         try {
-            const [categories, courses, students, stats] = await Promise.all([
+            const [categories, courses, students, stats, teachers, libraryItems] = await Promise.all([
                 adminApi.getCategories(),
                 adminApi.getCourses(),
                 adminApi.getStudents(),
-                adminApi.getStats()
+                adminApi.getStats(),
+                adminApi.getTeachers(),
+                adminApi.getLibraryItems()
             ]);
-            setData(prev => ({ ...prev, categories, courses, students, stats }));
+            setData(prev => ({ ...prev, categories, courses, students, stats, teachers, libraryItems }));
         } catch (err) {
             console.error("Error loading data:", err);
         } finally {
@@ -78,6 +82,8 @@ export default function AdminDashboardPage() {
         { id: "lessons", label: "Lessons", icon: "🎬" },
         { id: "quizzes", label: "Quizzes", icon: "🧠" },
         { id: "students", label: "Students", icon: "👥" },
+        { id: "teachers", label: "Teachers", icon: "📿" },
+        { id: "library", label: "Library", icon: "📖" },
         { id: "security", label: "Security", icon: "🛡️" }
     ];
 
@@ -140,10 +146,12 @@ export default function AdminDashboardPage() {
                     >
                         {activeTab === "overview" && <OverviewSection data={data} />}
                         {activeTab === "categories" && <CategoriesSection categories={data.categories} refresh={loadInitialData} />}
-                        {activeTab === "courses" && <CoursesSection courses={data.courses} categories={data.categories} refresh={loadInitialData} />}
+                        {activeTab === "courses" && <CoursesSection courses={data.courses} categories={data.categories} teachers={data.teachers} refresh={loadInitialData} />}
                         {activeTab === "lessons" && <LessonsSection courses={data.courses} refresh={loadInitialData} />}
                         {activeTab === "quizzes" && <QuizzesSection courses={data.courses} />}
                         {activeTab === "students" && <StudentsSection students={data.students} courses={data.courses} refresh={loadInitialData} />}
+                        {activeTab === "teachers" && <TeachersSection teachers={data.teachers} refresh={loadInitialData} />}
+                        {activeTab === "library" && <LibrarySection libraryItems={data.libraryItems} refresh={loadInitialData} />}
                         {activeTab === "security" && <SecuritySection />}
                     </motion.div>
                 </AnimatePresence>
@@ -176,6 +184,190 @@ function OverviewSection({ data }) {
                     <p style={{ color: 'var(--sandalwood)', fontWeight: '600' }}>{stat.label}</p>
                 </div>
             ))}
+        </div>
+    );
+}
+
+function TeachersSection({ teachers, refresh }) {
+    const [newItem, setNewItem] = useState({ name: '', slug: '', specialty: '', bio: '', image: '', course_count: 0 });
+    const [loading, setLoading] = useState(false);
+
+    const handleSubmit = async (e) => {
+        e.preventDefault();
+        setLoading(true);
+        try {
+            await adminApi.createTeacher(newItem);
+            setNewItem({ name: '', slug: '', specialty: '', bio: '', image: '', course_count: 0 });
+            refresh();
+        } catch (err) {
+            alert("Error creating teacher: " + err.message);
+        } finally {
+            setLoading(false);
+        }
+    };
+
+    const handleDelete = async (id) => {
+        if (!confirm("Are you sure you want to remove this teacher?")) return;
+        try {
+            await adminApi.deleteTeacher(id);
+            refresh();
+        } catch (err) {
+            alert("Error deleting: " + err.message);
+        }
+    };
+
+    return (
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 2fr', gap: '3rem' }}>
+            {/* Form */}
+            <div style={{ backgroundColor: 'var(--card-bg)', padding: '2rem', borderRadius: '24px', border: '1px solid var(--border)' }}>
+                <h3 style={{ marginBottom: '1.5rem', color: 'var(--maroon)' }}>Add New Teacher</h3>
+                <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '1.2rem' }}>
+                    <input
+                        placeholder="Name (e.g. Swami Vidyananda)"
+                        required
+                        value={newItem.name}
+                        onChange={e => setNewItem({ ...newItem, name: e.target.value, slug: e.target.value.toLowerCase().replace(/[^a-z0-9]+/g, '-') })}
+                        style={inputStyle}
+                    />
+                    <input
+                        placeholder="Slug"
+                        required
+                        value={newItem.slug}
+                        readOnly
+                        style={{ ...inputStyle, backgroundColor: 'rgba(0,0,0,0.05)' }}
+                    />
+                    <input
+                        placeholder="Specialty (e.g. Vedic Philosophy)"
+                        required
+                        value={newItem.specialty}
+                        onChange={e => setNewItem({ ...newItem, specialty: e.target.value })}
+                        style={inputStyle}
+                    />
+                    <textarea
+                        placeholder="Biography"
+                        required
+                        value={newItem.bio}
+                        onChange={e => setNewItem({ ...newItem, bio: e.target.value })}
+                        style={{ ...inputStyle, minHeight: '100px' }}
+                    />
+                    <input
+                        placeholder="Image URL"
+                        required
+                        value={newItem.image}
+                        onChange={e => setNewItem({ ...newItem, image: e.target.value })}
+                        style={inputStyle}
+                    />
+                    <Button type="submit" disabled={loading} style={{ width: '100%' }}>
+                        {loading ? "Creating..." : "Create Teacher"}
+                    </Button>
+                </form>
+            </div>
+
+            {/* List */}
+            <div>
+                <table style={tableStyle}>
+                    <thead>
+                        <tr style={tableHeaderStyle}>
+                            <th>Image</th>
+                            <th>Name</th>
+                            <th>Specialty</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {teachers.map(teacher => (
+                            <tr key={teacher.id} style={tableRowStyle}>
+                                <td>
+                                    <img src={teacher.image} alt={teacher.name} style={{ width: '40px', height: '40px', borderRadius: '50%', objectFit: 'cover' }} />
+                                </td>
+                                <td style={{ fontWeight: '700' }}>{teacher.name}</td>
+                                <td style={{ opacity: 0.6 }}>{teacher.specialty}</td>
+                                <td>
+                                    <button onClick={() => handleDelete(teacher.id)} style={deleteBtnStyle}>Delete</button>
+                                </td>
+                            </tr>
+                        ))}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    );
+}
+
+function LibrarySection({ libraryItems, refresh }) {
+    const [newItem, setNewItem] = useState({ title: '', category: 'Articles', duration: '', image_url: '', content_url: '' });
+    const [loading, setLoading] = useState(false);
+
+    const handleSubmit = async (e) => {
+        e.preventDefault();
+        setLoading(true);
+        try {
+            await adminApi.createLibraryItem(newItem);
+            setNewItem({ title: '', category: 'Articles', duration: '', image_url: '', content_url: '' });
+            refresh();
+        } catch (err) {
+            alert("Error creating library item: " + err.message);
+        } finally {
+            setLoading(false);
+        }
+    };
+
+    const handleDelete = async (id) => {
+        if (!confirm("Remove this library item?")) return;
+        try {
+            await adminApi.deleteLibraryItem(id);
+            refresh();
+        } catch (err) {
+            alert("Error deleting: " + err.message);
+        }
+    };
+
+    return (
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 2fr', gap: '3rem' }}>
+            <div style={{ backgroundColor: 'var(--card-bg)', padding: '2rem', borderRadius: '24px', border: '1px solid var(--border)' }}>
+                <h3 style={{ marginBottom: '1.5rem', color: 'var(--maroon)' }}>Add Resource</h3>
+                <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '1.2rem' }}>
+                    <input placeholder="Title" required value={newItem.title} onChange={e => setNewItem({ ...newItem, title: e.target.value })} style={inputStyle} />
+                    <select value={newItem.category} onChange={e => setNewItem({ ...newItem, category: e.target.value })} style={inputStyle}>
+                        <option value="Articles">Articles</option>
+                        <option value="Scriptures">Scriptures</option>
+                        <option value="Audio">Audio</option>
+                        <option value="Meditations">Meditations</option>
+                    </select>
+                    <input placeholder="Duration/Meta (e.g. 15 min, PDF)" value={newItem.duration} onChange={e => setNewItem({ ...newItem, duration: e.target.value })} style={inputStyle} />
+                    <input placeholder="Thumbnail URL" value={newItem.image_url} onChange={e => setNewItem({ ...newItem, image_url: e.target.value })} style={inputStyle} />
+                    <input placeholder="Content URL (Drive / YouTube)" required value={newItem.content_url} onChange={e => setNewItem({ ...newItem, content_url: e.target.value })} style={inputStyle} />
+                    <Button type="submit" disabled={loading} style={{ width: '100%' }}>
+                        {loading ? "Adding..." : "Add to Library"}
+                    </Button>
+                </form>
+            </div>
+            <div>
+                <table style={tableStyle}>
+                    <thead>
+                        <tr style={tableHeaderStyle}>
+                            <th>Img</th>
+                            <th>Title</th>
+                            <th>Category</th>
+                            <th>Meta</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {libraryItems?.map(item => (
+                            <tr key={item.id} style={tableRowStyle}>
+                                <td>
+                                    <img src={item.image_url || 'https://via.placeholder.com/40'} alt={item.title} style={{ width: '40px', height: '40px', borderRadius: '8px', objectFit: 'cover' }} />
+                                </td>
+                                <td style={{ fontWeight: '700' }}>{item.title}</td>
+                                <td>{item.category}</td>
+                                <td style={{ fontSize: '0.85rem', opacity: 0.7 }}>{item.duration}</td>
+                                <td><button onClick={() => handleDelete(item.id)} style={deleteBtnStyle}>Delete</button></td>
+                            </tr>
+                        ))}
+                    </tbody>
+                </table>
+            </div>
         </div>
     );
 }
@@ -267,10 +459,10 @@ function CategoriesSection({ categories, refresh }) {
     );
 }
 
-function CoursesSection({ courses, categories, refresh }) {
+function CoursesSection({ courses, categories, teachers, refresh }) {
     const [newItem, setNewItem] = useState({
         title: '', slug: '', category_id: '', course_type: 'free', unlock_mode: 'open',
-        teacher: '', price: 'Free', image_url: '', description: ''
+        teacher: '', price: 'Free', image_url: '', description: '', start_date: '', level: 'Beginner'
     });
     const [loading, setLoading] = useState(false);
 
@@ -292,11 +484,13 @@ function CoursesSection({ courses, categories, refresh }) {
         try {
             await adminApi.createCourse({
                 ...newItem,
-                image_url: formatImageUrl(newItem.image_url)
+                image_url: formatImageUrl(newItem.image_url),
+                start_date: newItem.start_date ? new Date(newItem.start_date).toISOString() : null,
+                level: newItem.level
             });
             setNewItem({
                 title: '', slug: '', category_id: '', course_type: 'free', unlock_mode: 'open',
-                teacher: '', price: 'Free', image_url: '', description: ''
+                teacher: '', price: 'Free', image_url: '', description: '', start_date: '', level: 'Beginner'
             });
             refresh();
         } catch (err) {
@@ -346,15 +540,29 @@ function CoursesSection({ courses, categories, refresh }) {
                             <option value="">Select Category</option>
                             {categories.map(cat => <option key={cat.id} value={cat.id}>{cat.name}</option>)}
                         </select>
-                        <input
-                            placeholder="Teacher Name"
+                        <select
                             value={newItem.teacher}
                             onChange={e => setNewItem({ ...newItem, teacher: e.target.value })}
                             style={inputStyle}
-                        />
+                            required
+                        >
+                            <option value="" disabled>Select a Teacher</option>
+                            {teachers?.map(t => <option key={t.id} value={t.name}>{t.name}</option>)}
+                        </select>
                     </div>
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '1.2rem' }}>
                         <div style={{ display: 'flex', gap: '1rem' }}>
+                            <select
+                                style={inputStyle}
+                                value={newItem.level}
+                                onChange={e => setNewItem({ ...newItem, level: e.target.value })}
+                                required
+                            >
+                                <option value="Beginner">Beginner</option>
+                                <option value="Intermediate">Intermediate</option>
+                                <option value="Advanced">Advanced</option>
+                                <option value="Teacher Training">Teacher Training</option>
+                            </select>
                             <select
                                 style={inputStyle}
                                 value={newItem.course_type}
@@ -384,6 +592,13 @@ function CoursesSection({ courses, categories, refresh }) {
                             onChange={e => setNewItem({ ...newItem, image_url: e.target.value })}
                             style={inputStyle}
                         />
+                        <input
+                            type="datetime-local"
+                            title="Start Date & Time (Optional)"
+                            value={newItem.start_date}
+                            onChange={e => setNewItem({ ...newItem, start_date: e.target.value })}
+                            style={inputStyle}
+                        />
                         <Button type="submit" disabled={loading} style={{ width: '100%', height: '52px' }}>
                             {loading ? "Deploying..." : "Launch Course"}
                         </Button>
@@ -403,7 +618,9 @@ function CoursesSection({ courses, categories, refresh }) {
                     <tr style={tableHeaderStyle}>
                         <th style={{ width: '80px' }}>Thumbnail</th>
                         <th>Course</th>
+                        <th>Level</th>
                         <th>Category</th>
+                        <th>Start Date</th>
                         <th>Type</th>
                         <th>Mode</th>
                         <th>Actions</th>
@@ -436,7 +653,16 @@ function CoursesSection({ courses, categories, refresh }) {
                                 </div>
                             </td>
                             <td style={{ fontWeight: '700' }}>{course.title}</td>
+                            <td>
+                                <span style={{
+                                    padding: '4px 8px', borderRadius: '6px', fontSize: '11px', fontWeight: '800',
+                                    backgroundColor: 'var(--border)', color: 'var(--foreground)'
+                                }}>
+                                    {course.level || 'Beginner'}
+                                </span>
+                            </td>
                             <td>{course.categories?.name || 'N/A'}</td>
+                            <td style={{ fontSize: '0.85rem' }}>{course.start_date ? new Date(course.start_date).toLocaleDateString() : 'N/A'}</td>
                             <td>
                                 <span style={{
                                     padding: '4px 8px', borderRadius: '6px', fontSize: '11px', fontWeight: '800', textTransform: 'uppercase',

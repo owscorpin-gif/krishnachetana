@@ -1,16 +1,45 @@
 "use client";
 
-import { use } from "react";
-import { teachers } from "@/data/teachers";
-import { courses } from "@/data/courses";
+import { use, useEffect, useState } from "react";
+import { publicApi } from "@/lib/publicApi";
 import CourseCard from "@/components/CourseCard";
 import { Button } from "@/components/Button";
 import Link from "next/link";
 
 export default function TeacherProfile({ params }) {
     const resolvedParams = use(params);
-    const teacher = teachers.find((t) => t.slug === resolvedParams.slug);
-    const teacherCourses = courses.filter((c) => c.teacher === teacher?.name);
+    const [teacher, setTeacher] = useState(null);
+    const [teacherCourses, setTeacherCourses] = useState([]);
+    const [loading, setLoading] = useState(true);
+
+    useEffect(() => {
+        const loadTeacherData = async () => {
+            try {
+                const allTeachers = await publicApi.getTeachers();
+                const foundTeacher = allTeachers.find(t => t.slug === resolvedParams.slug);
+
+                if (foundTeacher) {
+                    setTeacher(foundTeacher);
+                    const allCourses = await publicApi.getCourses();
+                    const foundCourses = allCourses.filter(c => c.teacher === foundTeacher.name);
+                    setTeacherCourses(foundCourses);
+                }
+            } catch (err) {
+                console.error("Error loading teacher profile:", err);
+            } finally {
+                setLoading(false);
+            }
+        };
+        loadTeacherData();
+    }, [resolvedParams.slug]);
+
+    if (loading) {
+        return (
+            <div className="container" style={{ paddingTop: '150px', textAlign: 'center' }}>
+                <p>Seeking the Wisdom Keeper...</p>
+            </div>
+        );
+    }
 
     if (!teacher) {
         return (

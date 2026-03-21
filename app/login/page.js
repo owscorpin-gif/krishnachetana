@@ -1,7 +1,6 @@
 "use client";
 
-import { useState } from "react";
-import { Turnstile } from "@marsidev/react-turnstile";
+import { useState, useEffect } from "react";
 import { useAuth } from "@/components/AuthContext";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/Button";
@@ -11,7 +10,6 @@ import { motion } from "framer-motion";
 export default function LoginPage() {
     const [email, setEmail] = useState("");
     const [password, setPassword] = useState("");
-    const [captchaToken, setCaptchaToken] = useState("");
     const [error, setError] = useState(null);
     const [isLoading, setIsLoading] = useState(false);
     const { login } = useAuth();
@@ -25,7 +23,7 @@ export default function LoginPage() {
         try {
 
 
-            const { data, error } = await login(email, password, captchaToken);
+            const { data, error } = await login(email, password);
             if (error) {
                 setError(error.message);
             } else {
@@ -119,12 +117,6 @@ export default function LoginPage() {
                         </div>
 
                         {/* Turnstile verification */}
-                        <div style={{ marginBottom: '2rem' }}>
-                            <Turnstile
-                                siteKey={process.env.NEXT_PUBLIC_TURNSTILE_SITEKEY}
-                                onSuccess={(token) => setCaptchaToken(token)}
-                            />
-                        </div>
 
                         <Button type="submit" variant="primary" style={{ width: '100%', marginBottom: '1.5rem' }} disabled={isLoading}>
                             {isLoading ? "Signing In..." : "Sign In"}

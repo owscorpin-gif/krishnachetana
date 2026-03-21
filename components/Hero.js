@@ -2,8 +2,11 @@
 
 import { motion } from "framer-motion";
 import { Button } from "./Button";
+import { useRouter } from "next/navigation";
 
 export default function Hero() {
+    const router = useRouter();
+
     return (
         <section
             style={{
@@ -98,8 +101,8 @@ export default function Hero() {
                         transition={{ duration: 0.6, delay: 0.6 }}
                         style={{ display: 'flex', gap: '1.5rem' }}
                     >
-                        <Button variant="primary">Begin Your Journey</Button>
-                        <Button variant="outline">Explore Courses</Button>
+                        <Button variant="primary" onClick={() => router.push('/signup')}>Begin Your Journey</Button>
+                        <Button variant="outline" onClick={() => router.push('/courses')}>Explore Courses</Button>
                     </motion.div>
                 </div>
             </div>

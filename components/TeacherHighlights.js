@@ -1,12 +1,34 @@
 "use client";
 
+import { useState, useEffect } from "react";
 import { motion } from "framer-motion";
 import SectionHeading from "./SectionHeading";
-import { teachers } from "@/data/teachers";
+import { publicApi } from "@/lib/publicApi";
 import { Button } from "./Button";
 import Link from "next/link";
 
 export default function TeacherHighlights() {
+    const [teachers, setTeachers] = useState([]);
+
+    useEffect(() => {
+        const fetchTeachersAndCourses = async () => {
+            try {
+                const data = await publicApi.getTeachers();
+                const courses = await publicApi.getCourses();
+                
+                const teachersWithCounts = data.map(teacher => {
+                    const count = courses.filter(c => c.teacher === teacher.name).length;
+                    return { ...teacher, course_count: count };
+                });
+                
+                setTeachers(teachersWithCounts);
+            } catch (err) {
+                console.error("Failed to load teachers:", err);
+            }
+        };
+        fetchTeachersAndCourses();
+    }, []);
+
     // Show first 3 teachers
     const highlightedTeachers = teachers.slice(0, 3);
 
@@ -95,7 +117,7 @@ export default function TeacherHighlights() {
                                 fontSize: '0.85rem',
                                 color: 'var(--sandalwood)'
                             }}>
-                                <span><strong>{teacher.courseCount}</strong> Courses</span>
+                                <span><strong>{teacher.course_count || 0}</strong> Courses</span>
                                 <span>•</span>
                                 <span>⭐⭐⭐⭐⭐</span>
                             </div>

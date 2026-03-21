@@ -1,8 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useAuth } from "@/components/AuthContext";
-import { Turnstile } from "@marsidev/react-turnstile";
+import { useRouter } from "next/navigation";
 import { Button } from "@/components/Button";
 import Link from "next/link";
 import { motion } from "framer-motion";
@@ -14,8 +14,8 @@ export default function SignupPage() {
     const [error, setError] = useState(null);
     const [isLoading, setIsLoading] = useState(false);
     const [confirmationSent, setConfirmationSent] = useState(false);
-    const [captchaToken, setCaptchaToken] = useState("");
     const { signup } = useAuth();
+    const router = useRouter();
 
     const handleSubmit = async (e) => {
         e.preventDefault();
@@ -23,7 +23,7 @@ export default function SignupPage() {
         setIsLoading(true);
 
         try {
-            const result = await signup(name, email, password, captchaToken);
+            const result = await signup(name, email, password);
             if (result?.error) {
                 setError(result.error.message);
             } else if (result?.confirmationRequired) {
@@ -167,12 +167,6 @@ export default function SignupPage() {
                             />
                         </div>
 
-                        <div style={{ marginBottom: '2rem' }}>
-                            <Turnstile
-                                siteKey={process.env.NEXT_PUBLIC_TURNSTILE_SITEKEY}
-                                onSuccess={(token) => setCaptchaToken(token)}
-                            />
-                        </div>
 
                         <Button type="submit" variant="primary" style={{ width: '100%', marginBottom: '1.5rem' }} disabled={isLoading}>
                             {isLoading ? "Creating Account..." : "Sign Up"}

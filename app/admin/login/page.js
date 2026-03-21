@@ -1,10 +1,8 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useAuth } from "@/components/AuthContext";
 import { Button } from "@/components/Button";
-import { Turnstile } from "@marsidev/react-turnstile";
-import { useRef } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useRouter } from "next/navigation";
 
@@ -18,8 +16,6 @@ export default function AdminLoginPage() {
     const [isLoading, setIsLoading] = useState(false);
     const [is2FAInProgress, setIs2FAInProgress] = useState(false);
     const [rawError, setRawError] = useState(null);
-    const [captchaToken, setCaptchaToken] = useState("");
-    const captchaRef = useRef(null);
     const { login, sendAdminOtp, verifyAdminOtp, user, isAdmin } = useAuth();
     const router = useRouter();
 
@@ -69,15 +65,12 @@ export default function AdminLoginPage() {
 
         try {
             console.log("Starting Admin Password Verification for:", email);
-            // Step 1: Verify Password (pass captchaToken)
-            const { data, error: loginError } = await login(email, password, captchaToken);
+            // Step 1: Verify Password
+            const { data, error: loginError } = await login(email, password);
 
             if (loginError) {
                 setError(loginError.message || "Invalid email or password.");
                 setIsLoading(false);
-                // Reset captcha on failure
-                captchaRef.current?.reset();
-                setCaptchaToken("");
                 return;
             }
 
@@ -193,14 +186,6 @@ export default function AdminLoginPage() {
                                         style={inputStyle}
                                         placeholder="••••••••"
                                         disabled={isLoading}
-                                    />
-                                </div>
-                                <div style={{ marginBottom: '2rem' }}>
-                                    <Turnstile
-                                        ref={captchaRef}
-                                        siteKey={process.env.NEXT_PUBLIC_TURNSTILE_SITEKEY}
-                                        onSuccess={(token) => setCaptchaToken(token)}
-                                        onExpire={() => setCaptchaToken("")}
                                     />
                                 </div>
                                 <Button type="submit" variant="primary" style={{ width: '100%', backgroundColor: 'var(--gold)', color: '#120D0A' }} disabled={isLoading}>

@@ -102,18 +102,13 @@ export const AuthProvider = ({ children }) => {
 
     // --- Authentication Actions ---
 
-    const login = async (email, password, captchaToken) => {
+    const login = async (email, password) => {
         try {
             const normalizedEmail = normalizeEmail(email);
             const sEmail = sanitizeInput(normalizedEmail);
 
-            // 0. Verify CAPTCHA token presence
-            if (!captchaToken) {
-                return { data: null, error: { message: "CAPTCHA verification failed." } };
-            }
-
             // 1. Authenticate with Supabase
-            const { data, error } = await supabase.auth.signInWithPassword({ email: sEmail, password, options: { captchaToken } });
+            const { data, error } = await supabase.auth.signInWithPassword({ email: sEmail, password });
 
             if (error) {
                 // Tracking failed attempt
@@ -138,27 +133,23 @@ export const AuthProvider = ({ children }) => {
         }
     };
 
-    const signup = async (name, email, password, captchaToken) => {
+    const signup = async (name, email, password) => {
         try {
             const sName = sanitizeInput(name);
             const normalizedEmail = normalizeEmail(email);
             const sEmail = sanitizeInput(normalizedEmail);
 
-            // 0. Verify CAPTCHA token presence
-            if (!captchaToken) {
-                return { data: null, error: { message: "CAPTCHA verification failed." } };
-            }
+            const options = {
+                data: {
+                    full_name: sName,
+                    avatar_url: `https://api.dicebear.com/7.x/avataaars/svg?seed=${email}`
+                }
+            };
 
             const { data, error } = await supabase.auth.signUp({
                 email: sEmail,
                 password,
-                options: {
-                    data: {
-                        full_name: sName,
-                        avatar_url: `https://api.dicebear.com/7.x/avataaars/svg?seed=${email}`
-                    },
-                    captchaToken
-                }
+                options
             });
             if (error) return { data: null, error };
             return { data, error: null, confirmationRequired: !data.session };
@@ -205,11 +196,26 @@ export const AuthProvider = ({ children }) => {
         try {
             const normalizedEmail = normalizeEmail(email);
             console.log(`[AUTH] Verifying OTP for: "${normalizedEmail}" (length: ${normalizedEmail?.length}), Type: ${type}, Token Length: ${token?.length}`);
-            const { data, error } = await supabase.auth.verifyOtp({
+            
+            let { data, error } = await supabase.auth.verifyOtp({
                 email: normalizedEmail,
                 token,
                 type
             });
+
+            // Fallback: If 'email' type fails, try 'magiclink' type because sometimes Supabase links 
+            // the OTP code to the magiclink type depending on the email template context.
+            if (error && type === 'email' && error.message.includes('Token has expired or is invalid')) {
+                console.log(`[AUTH] Verification failed with type 'email'. Retrying with type 'magiclink'...`);
+                const retryRes = await supabase.auth.verifyOtp({
+                    email: normalizedEmail,
+                    token,
+                    type: 'magiclink'
+                });
+                data = retryRes.data;
+                error = retryRes.error;
+            }
+
             if (error) throw error;
             return { success: true, user: data.user };
         } catch (err) {

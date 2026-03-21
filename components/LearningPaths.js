@@ -1,10 +1,35 @@
 "use client";
 
+import { useState, useEffect } from "react";
 import { motion } from "framer-motion";
 import SectionHeading from "./SectionHeading";
-import { paths } from "@/data/paths";
+import { paths as staticPaths } from "@/data/paths";
+import { publicApi } from "@/lib/publicApi";
 
 export default function LearningPaths() {
+    const [paths, setPaths] = useState(staticPaths);
+    const [loading, setLoading] = useState(true);
+
+    useEffect(() => {
+        const fetchCourseCounts = async () => {
+            try {
+                const courses = await publicApi.getCourses();
+                
+                const updatedPaths = staticPaths.map(path => {
+                    const count = courses.filter(course => course.level === path.level).length;
+                    return { ...path, courses: count };
+                });
+                
+                setPaths(updatedPaths);
+            } catch (err) {
+                console.error("Failed to fetch courses for paths:", err);
+            } finally {
+                setLoading(false);
+            }
+        };
+        fetchCourseCounts();
+    }, []);
+
     return (
         <section className="section-padding">
             <div className="container">

@@ -1,23 +1,32 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import SectionHeading from "@/components/SectionHeading";
+import { publicApi } from "@/lib/publicApi";
+import Link from "next/link";
 
 export default function LibraryPage() {
     const [activeTab, setActiveTab] = useState("Articles");
+    const [resources, setResources] = useState([]);
+    const [loading, setLoading] = useState(true);
 
     const tabs = ["Articles", "Scriptures", "Audio", "Meditations"];
 
-    const resources = [
-        { title: "Understanding the Vedas", type: "Articles", duration: "10 min read", image: "https://images.unsplash.com/photo-1544178170-c97216335f6a?auto=format&fit=crop&w=400&q=80" },
-        { title: "Srimad Bhagavatam - Canto 1", type: "Scriptures", duration: "PDF Download", image: "https://images.unsplash.com/photo-1545062990-4a95e8e4b787?auto=format&fit=crop&w=400&q=80" },
-        { title: "The Power of Sound", type: "Audio", duration: "45 min", image: "https://images.unsplash.com/photo-1512290923902-8a9f81dc206e?auto=format&fit=crop&w=400&q=80" },
-        { title: "Morning Gratitude Meditation", type: "Meditations", duration: "15 min", image: "https://images.unsplash.com/photo-1528715471579-d1bcf0ba5e83?auto=format&fit=crop&w=400&q=80" },
-        { title: "Daily Ayurvedic Rituals", type: "Articles", duration: "5 min read", image: "https://images.unsplash.com/photo-1512290923902-8a9f81dc206e?auto=format&fit=crop&w=400&q=80" },
-        { title: "Essential Upanishads", type: "Scriptures", duration: "E-book", image: "https://images.unsplash.com/photo-1456513080510-7bf3a84b82f8?auto=format&fit=crop&w=400&q=80" },
-    ];
+    useEffect(() => {
+        const fetchLibrary = async () => {
+            try {
+                const data = await publicApi.getLibraryItems();
+                setResources(data);
+            } catch (err) {
+                console.error("Failed to fetch library items:", err);
+            } finally {
+                setLoading(false);
+            }
+        };
+        fetchLibrary();
+    }, []);
 
-    const filteredResources = resources.filter(res => res.type === activeTab);
+    const filteredResources = resources.filter(res => res.category === activeTab);
 
     return (
         <main style={{ paddingTop: 'calc(var(--nav-height) + 40px)', minHeight: '80vh' }}>
@@ -63,8 +72,12 @@ export default function LibraryPage() {
                     gap: '2rem',
                     marginBottom: '5rem'
                 }}>
-                    {filteredResources.map((res, i) => (
-                        <div key={i} style={{
+                    {loading ? (
+                        <p style={{ textAlign: 'center', width: '100%', gridColumn: '1 / -1' }}>Loading Wisdom...</p>
+                    ) : filteredResources.length === 0 ? (
+                        <p style={{ textAlign: 'center', width: '100%', gridColumn: '1 / -1', opacity: 0.6 }}>No resources found in this category.</p>
+                    ) : filteredResources.map((res) => (
+                        <div key={res.id} style={{
                             backgroundColor: 'var(--card-bg)',
                             borderRadius: '20px',
                             overflow: 'hidden',
@@ -73,27 +86,28 @@ export default function LibraryPage() {
                             flexDirection: 'column'
                         }}>
                             <div style={{ height: '160px', backgroundColor: 'var(--background)' }}>
-                                <img src={res.image} alt={res.title} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                                <img src={res.image_url || 'https://images.unsplash.com/photo-1544178170-c97216335f6a?auto=format&fit=crop&w=400&q=80'} alt={res.title} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
                             </div>
                             <div style={{ padding: '1.5rem', flexGrow: 1 }}>
                                 <span style={{ fontSize: '0.75rem', fontWeight: '700', color: 'var(--gold)', textTransform: 'uppercase' }}>
-                                    {res.type}
+                                    {res.category}
                                 </span>
                                 <h3 style={{ fontFamily: 'var(--font-serif)', fontSize: '1.2rem', marginTop: '0.5rem', marginBottom: '1rem' }}>
                                     {res.title}
                                 </h3>
                                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 'auto' }}>
                                     <span style={{ fontSize: '0.85rem', opacity: 0.6 }}>{res.duration}</span>
-                                    <button style={{
+                                    <Link href={res.content_url || '#'} target="_blank" style={{
                                         background: 'none',
                                         border: 'none',
                                         color: 'var(--saffron)',
                                         fontWeight: '700',
                                         cursor: 'pointer',
-                                        fontSize: '0.9rem'
+                                        fontSize: '0.9rem',
+                                        textDecoration: 'none'
                                     }}>
                                         Access →
-                                    </button>
+                                    </Link>
                                 </div>
                             </div>
                         </div>

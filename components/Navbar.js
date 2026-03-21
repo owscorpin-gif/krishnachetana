@@ -42,12 +42,21 @@ export default function Navbar() {
             <div className="container" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                 {/* Logo */}
                 <Link href="/" style={{ textDecoration: 'none', display: 'flex', alignItems: 'center', gap: '0.75rem', zIndex: 100 }}>
+                    <img 
+                        src="/logo.png" 
+                        alt="Krishna Chetana Logo" 
+                        style={{ height: '150px', width: 'auto', objectFit: 'contain', padding: '5px 0' }} 
+                        onError={(e) => {
+                            e.target.style.display = 'none';
+                            e.target.nextSibling.style.display = 'flex';
+                        }}
+                    />
                     <div style={{
+                        display: 'none',
                         width: '40px',
                         height: '40px',
                         background: 'linear-gradient(135deg, var(--saffron), var(--gold))',
                         borderRadius: '10px',
-                        display: 'flex',
                         alignItems: 'center',
                         justifyContent: 'center',
                         color: 'white',

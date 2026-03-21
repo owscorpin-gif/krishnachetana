@@ -277,6 +277,7 @@ export async function getActiveSessions(limit = 100) {
  */
 export async function logGeoLogin(userId, ip) {
     try {
+        const supabase = await createClient();
         // Mock geo lookup - in production replace with real API call
         const location = ip ? `Location for ${ip}` : 'Unknown';
         await supabase.from('security_logs').insert({
@@ -298,6 +299,7 @@ export async function logGeoLogin(userId, ip) {
  */
 export async function detectSuspiciousActivity(userId, ip) {
     try {
+        const supabase = await createClient();
         // Simple heuristic: if IP changes within short time or many failed attempts
         const { data: attempts } = await supabase
             .from('login_attempts')

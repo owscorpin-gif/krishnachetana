@@ -1,12 +1,45 @@
 "use client";
 
+import { useState, useEffect } from "react";
 import SectionHeading from "@/components/SectionHeading";
-import { teachers } from "@/data/teachers";
+import { publicApi } from "@/lib/publicApi";
 import { Button } from "@/components/Button";
 import Link from "next/link";
 import { motion } from "framer-motion";
 
 export default function TeachersPage() {
+    const [teachers, setTeachers] = useState([]);
+    const [loading, setLoading] = useState(true);
+
+    useEffect(() => {
+        const fetchTeachersAndCourses = async () => {
+            try {
+                const data = await publicApi.getTeachers();
+                const courses = await publicApi.getCourses();
+                
+                const teachersWithCounts = data.map(teacher => {
+                    const count = courses.filter(c => c.teacher === teacher.name).length;
+                    return { ...teacher, course_count: count };
+                });
+                
+                setTeachers(teachersWithCounts);
+            } catch (err) {
+                console.error("Failed to load teachers details:", err.message, err.code, err.details, err.hint, err);
+            } finally {
+                setLoading(false);
+            }
+        };
+        fetchTeachersAndCourses();
+    }, []);
+
+    if (loading) {
+        return (
+            <main style={{ paddingTop: 'calc(var(--nav-height) + 40px)', minHeight: '80vh', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                <p>Summoning Wisdom Keepers...</p>
+            </main>
+        );
+    }
+
     return (
         <main style={{ paddingTop: 'calc(var(--nav-height) + 40px)', minHeight: '80vh' }}>
             <div className="container">
@@ -94,7 +127,7 @@ export default function TeachersPage() {
                                 fontSize: '0.9rem',
                                 color: 'var(--sandalwood)'
                             }}>
-                                <span><strong>{teacher.courseCount}</strong> Courses</span>
+                                <span><strong>{teacher.course_count || 0}</strong> Courses</span>
                                 <span>•</span>
                                 <span>⭐ 5.0 Rating</span>
                             </div>

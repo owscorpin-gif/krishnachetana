@@ -1,36 +1,33 @@
 "use client";
 
+import { useState, useEffect } from "react";
 import { motion } from "framer-motion";
 import SectionHeading from "./SectionHeading";
 import { Button } from "./Button";
+import { publicApi } from "@/lib/publicApi";
+import Link from "next/link";
 
 export default function UpcomingLivePrograms() {
-    const events = [
-        {
-            id: 1,
-            title: "Global Mahasatsang: Purpose of Life",
-            date: "Oct 15, 2025",
-            time: "10:00 AM EST",
-            guru: "Swami Vidyananda",
-            image: "https://images.unsplash.com/photo-1544178170-c97216335f6a?auto=format&fit=crop&w=400&q=80",
-        },
-        {
-            id: 2,
-            title: "Meditation Intensive: 3-Day Retreat",
-            date: "Nov 02, 2025",
-            time: "06:00 AM EST",
-            guru: "Acharya Devi",
-            image: "https://images.unsplash.com/photo-1528715471579-d1bcf0ba5e83?auto=format&fit=crop&w=400&q=80",
-        },
-        {
-            id: 3,
-            title: "Ayurveda Workshop: Winter Wellness",
-            date: "Nov 20, 2025",
-            time: "02:00 PM EST",
-            guru: "Dr. Ananya Sharma",
-            image: "https://images.unsplash.com/photo-1512290923902-8a9f81dc206e?auto=format&fit=crop&w=400&q=80",
-        }
-    ];
+    const [events, setEvents] = useState([]);
+    const [loading, setLoading] = useState(true);
+
+    useEffect(() => {
+        const fetchUpcoming = async () => {
+            try {
+                const data = await publicApi.getUpcomingCourses();
+                setEvents(data);
+            } catch (err) {
+                console.error("Failed to fetch upcoming programs:", err);
+            } finally {
+                setLoading(false);
+            }
+        };
+        fetchUpcoming();
+    }, []);
+
+    if (loading || events.length === 0) {
+        return null; // Hide section completely if there are no upcoming live programs
+    }
 
     return (
         <section className="section-padding spiritual-gradient">
@@ -57,9 +54,9 @@ export default function UpcomingLivePrograms() {
                                 boxShadow: '0 4px 15px rgba(0, 0, 0, 0.05)'
                             }}
                         >
-                            <div style={{ width: '120px', flexShrink: 0, backgroundColor: 'var(--background)' }}>
+                                <div style={{ width: '120px', flexShrink: 0, backgroundColor: 'var(--background)' }}>
                                 <img
-                                    src={event.image}
+                                    src={event.image_url || "https://images.unsplash.com/photo-1524250502761-1ac6f2e30d43?auto=format&fit=crop&w=400&q=80"}
                                     alt={event.title}
                                     style={{ width: '100%', height: '100%', objectFit: 'cover' }}
                                 />
@@ -73,8 +70,8 @@ export default function UpcomingLivePrograms() {
                                     display: 'flex',
                                     justifyContent: 'space-between'
                                 }}>
-                                    <span>{event.date}</span>
-                                    <span>{event.time}</span>
+                                    <span>{new Date(event.start_date).toLocaleDateString([], { month: 'short', day: 'numeric', year: 'numeric' })}</span>
+                                    <span>{new Date(event.start_date).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
                                 </div>
                                 <h4 style={{
                                     fontSize: '1.1rem',
@@ -85,20 +82,16 @@ export default function UpcomingLivePrograms() {
                                     {event.title}
                                 </h4>
                                 <p style={{ fontSize: '0.85rem', opacity: 0.7, marginBottom: '1rem' }}>
-                                    with {event.guru}
+                                    with {event.teacher || "Guest Speaker"}
                                 </p>
-                                <button style={{
-                                    background: 'none',
-                                    border: 'none',
+                                <Link href={`/courses/${event.slug}`} style={{
                                     color: 'var(--sandalwood)',
                                     fontWeight: '700',
                                     fontSize: '0.8rem',
-                                    cursor: 'pointer',
-                                    padding: 0,
                                     textDecoration: 'underline'
                                 }}>
                                     Reserve Spot
-                                </button>
+                                </Link>
                             </div>
                         </div>
                     ))}
