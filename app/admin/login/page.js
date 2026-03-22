@@ -52,9 +52,11 @@ export default function AdminLoginPage() {
         if (!result.success) {
             setError(result.error || "Invalid OTP code. Please try again.");
             setRawError(result.rawError);
+            setIsLoading(false);
+        } else {
+            // Explicitly force the redirect rather than relying on the isolated useEffect
+            router.push('/admin/dashboard');
         }
-        // Success redirection happens in verifyAdminOtp or useEffect
-        setIsLoading(false);
     };
 
     const handlePasswordLogin = async (e) => {

@@ -241,10 +241,17 @@ export const AuthProvider = ({ children }) => {
         }
     };
     const logout = async () => {
-        await supabase.auth.signOut();
-        setUser(null);
-        setProfile(null);
-        setEnrollments([]);
+        try {
+            await supabase.auth.signOut();
+        } catch (err) {
+            console.error("SignOut Exception:", err);
+        } finally {
+            setUser(null);
+            setProfile(null);
+            setEnrollments([]);
+            // Force a hard navigation to completely clear bfcache and lock out the back button
+            window.location.href = '/';
+        }
     };
 
     // --- RBAC Helpers ---

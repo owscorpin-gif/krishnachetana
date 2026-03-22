@@ -40,31 +40,20 @@ export default function Navbar() {
             }}
         >
             <div className="container" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                {/* Logo */}
-                <Link href="/" style={{ textDecoration: 'none', display: 'flex', alignItems: 'center', gap: '0.75rem', zIndex: 100 }}>
+                {/* Left: Logo */}
+                <div style={{ flex: 1, display: 'flex', justifyContent: 'flex-start' }}>
+                    <Link href="/" style={{ textDecoration: 'none', display: 'flex', alignItems: 'center', gap: '0.75rem', zIndex: 100 }}>
                     <img 
                         src="/logo.png" 
                         alt="Krishna Chetana Logo" 
-                        style={{ height: '150px', width: 'auto', objectFit: 'contain', padding: '5px 0' }} 
-                        onError={(e) => {
-                            e.target.style.display = 'none';
-                            e.target.nextSibling.style.display = 'flex';
-                        }}
+                        style={{ 
+                            height: isScrolled ? '55px' : '150px', 
+                            transition: 'height 0.4s ease-in-out',
+                            width: 'auto', 
+                            objectFit: 'contain', 
+                            padding: '5px 0' 
+                        }} 
                     />
-                    <div style={{
-                        display: 'none',
-                        width: '40px',
-                        height: '40px',
-                        background: 'linear-gradient(135deg, var(--saffron), var(--gold))',
-                        borderRadius: '10px',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        color: 'white',
-                        fontWeight: 'bold',
-                        fontSize: '1.2rem'
-                    }}>
-                        KC
-                    </div>
                     <span style={{
                         fontFamily: 'var(--font-serif)',
                         fontSize: '1.5rem',
@@ -73,10 +62,11 @@ export default function Navbar() {
                     }}>
                         Krishna Chetana
                     </span>
-                </Link>
+                    </Link>
+                </div>
 
-                {/* Desktop Links */}
-                <div className="desktop-links" style={{ display: 'flex', gap: '2rem', alignItems: 'center' }}>
+                {/* Center: Desktop Links */}
+                <div className="desktop-links" style={{ flex: 2, display: 'flex', justifyContent: 'center', gap: '2.5rem', alignItems: 'center' }}>
                     {navLinks.map((link) => (
                         <Link
                             key={link.name}
@@ -92,7 +82,10 @@ export default function Navbar() {
                             {link.name}
                         </Link>
                     ))}
+                </div>
 
+                {/* Right: Actions & Auth */}
+                <div className="desktop-links" style={{ flex: 1, display: 'flex', justifyContent: 'flex-end', gap: '1.5rem', alignItems: 'center' }}>
                     {/* Theme Toggle */}
                     <button
                         onClick={toggleTheme}
