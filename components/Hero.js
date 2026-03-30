@@ -29,7 +29,7 @@ export default function Hero() {
                     });
                 }
             } catch (err) {
-                console.error("Error fetching public stats:", err);
+                console.error("Error fetching public stats:", err.message || err, err.details || "");
             }
         }
         fetchStats();
