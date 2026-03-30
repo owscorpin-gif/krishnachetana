@@ -73,8 +73,8 @@ DROP POLICY IF EXISTS "Admins can manage all certificates" ON certificates;
 CREATE POLICY "Profiles are viewable by owner and admins" ON profiles
     FOR SELECT USING (auth.uid() = id OR public.is_admin());
 
-CREATE POLICY "Admins can manage all profiles" ON profiles
-    FOR ALL USING (public.is_admin());
+CREATE POLICY "Owners and admins can manage profiles" ON profiles
+    FOR ALL USING (auth.uid() = id OR public.is_admin());
 
 -- Enrollments Policies
 CREATE POLICY "Enrollments are viewable by owner and admins" ON enrollments
@@ -104,7 +104,8 @@ BEGIN
   );
   RETURN NEW;
 END;
-$$ LANGUAGE plpgsql SECURITY DEFINER;
+$$ LANGUAGE plpgsql SECURITY DEFINER
+SET search_path = public;
 
 DROP TRIGGER IF EXISTS on_auth_user_created ON auth.users;
 CREATE TRIGGER on_auth_user_created

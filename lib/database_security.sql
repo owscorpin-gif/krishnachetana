@@ -38,11 +38,11 @@ CREATE POLICY "Quizzes viewable by everyone" ON quizzes FOR SELECT USING (true);
 CREATE POLICY "Quizzes manage by admin" ON quizzes FOR ALL USING (public.is_admin());
 
 -- 4. User-Specific Data Policies (Owner Read/Write, Admin Read)
-CREATE POLICY "User profiles owner and admin" ON profiles
+CREATE POLICY "User profiles owner access" ON profiles
     FOR SELECT USING (auth.uid() = id OR public.is_admin());
 
-CREATE POLICY "User profiles admin manage" ON profiles
-    FOR UPDATE USING (public.is_admin());
+CREATE POLICY "User profiles owner manage" ON profiles
+    FOR ALL USING (auth.uid() = id OR public.is_admin());
 
 CREATE POLICY "User progress owner and admin" ON user_progress
     FOR SELECT USING (auth.uid() = user_id OR public.is_admin());

@@ -1,11 +1,39 @@
 "use client";
 
+import { useState, useEffect } from "react";
 import { motion } from "framer-motion";
 import { Button } from "./Button";
 import { useRouter } from "next/navigation";
+import { supabase } from "@/lib/supabase";
 
 export default function Hero() {
     const router = useRouter();
+    const [stats, setStats] = useState({
+        students: "10K+",
+        courses: "50+",
+        teachers: "15+",
+        success_rate: "98%"
+    });
+
+    useEffect(() => {
+        async function fetchStats() {
+            try {
+                const { data, error } = await supabase.rpc('get_public_stats');
+                if (error) throw error;
+                if (data) {
+                    setStats({
+                        students: data.students >= 1000 ? `${(data.students / 1000).toFixed(1)}K+` : `${data.students}+`,
+                        courses: `${data.courses}+`,
+                        teachers: `${data.teachers}+`,
+                        success_rate: `${data.success_rate}%`
+                    });
+                }
+            } catch (err) {
+                console.error("Error fetching public stats:", err);
+            }
+        }
+        fetchStats();
+    }, []);
 
     return (
         <section
@@ -120,10 +148,10 @@ export default function Hero() {
                 opacity: 0.7
             }} className="hero-stats">
                 {[
-                    { label: "Students", value: "10K+" },
-                    { label: "Active Courses", value: "50+" },
-                    { label: "Guru Experts", value: "15+" },
-                    { label: "Success Rate", value: "98%" }
+                    { label: "Students", value: stats.students },
+                    { label: "Active Courses", value: stats.courses },
+                    { label: "Guru Experts", value: stats.teachers },
+                    { label: "Success Rate", value: stats.success_rate }
                 ].map((stat) => (
                     <div key={stat.label} style={{ textAlign: 'center' }}>
                         <h4 style={{ color: 'var(--gold)', fontSize: '1.5rem', marginBottom: '0.2rem' }}>{stat.value}</h4>

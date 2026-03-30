@@ -20,8 +20,9 @@ export const AuthProvider = ({ children }) => {
 
     const normalizeEmail = (email) => email?.trim().toLowerCase();
 
-    const fetchProfileData = async (userId) => {
-        if (!userId || fetchingUserIdRef.current === userId) return;
+    const fetchProfileData = async (userId, bypassLock = false) => {
+        if (!userId) return;
+        if (!bypassLock && fetchingUserIdRef.current === userId) return;
 
         try {
             fetchingUserIdRef.current = userId;
@@ -54,6 +55,12 @@ export const AuthProvider = ({ children }) => {
             }
         } finally {
             fetchingUserIdRef.current = null;
+        }
+    };
+    const refreshProfile = async () => {
+        if (user) {
+            // Bypass the lock for manual refreshes to ensure we get latest data
+            await fetchProfileData(user.id, true);
         }
     };
 
@@ -258,9 +265,11 @@ export const AuthProvider = ({ children }) => {
 
     const roles = {
         isGuest: !user,
-        isFreeUser: !!user && enrollments.length === 0 && profile?.role !== 'admin',
-        isPaidUser: !!user && enrollments.length > 0 && profile?.role !== 'admin',
-        isAdmin: profile?.role === 'admin'
+        isFreeUser: !!user && enrollments.length === 0 && profile?.role !== 'admin' && profile?.role !== 'super_admin',
+        isPaidUser: !!user && enrollments.length > 0 && profile?.role !== 'admin' && profile?.role !== 'super_admin',
+        isAdmin: profile?.role === 'admin' || profile?.role === 'super_admin',
+        isSuperAdmin: profile?.role === 'super_admin',
+        adminAccess: profile?.admin_access || []
     };
 
     const isEnrolledIn = (courseId) => {
@@ -271,6 +280,7 @@ export const AuthProvider = ({ children }) => {
         <AuthContext.Provider value={{
             user,
             profile,
+            setProfile,
             enrollments,
             isLoading,
             ...roles,
@@ -281,6 +291,7 @@ export const AuthProvider = ({ children }) => {
             signInWithGoogle,
             sendOtp,
             verifyOtp,
+            refreshProfile,
             // Legacy aliases for backward compatibility if needed
             sendAdminOtp: sendOtp,
             verifyAdminOtp: verifyOtp

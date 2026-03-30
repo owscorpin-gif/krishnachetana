@@ -10,7 +10,7 @@ import { adminApi } from "@/lib/adminApi";
 import * as securityActions from "@/app/security_actions";
 
 export default function AdminDashboardPage() {
-    const { user, isAdmin, isLoading: authLoading } = useAuth();
+    const { user, isAdmin, isSuperAdmin, adminAccess, isLoading: authLoading } = useAuth();
     const router = useRouter();
     const [activeTab, setActiveTab] = useState("overview");
     const [isLoading, setIsLoading] = useState(false);
@@ -75,7 +75,7 @@ export default function AdminDashboardPage() {
         );
     }
 
-    const tabs = [
+    const allTabs = [
         { id: "overview", label: "Overview", icon: "📊" },
         { id: "categories", label: "Categories", icon: "📁" },
         { id: "courses", label: "Courses", icon: "📚" },
@@ -86,6 +86,13 @@ export default function AdminDashboardPage() {
         { id: "library", label: "Library", icon: "📖" },
         { id: "security", label: "Security", icon: "🛡️" }
     ];
+
+    let tabs = allTabs.filter(tab => {
+        if (isSuperAdmin) return true;
+        if (tab.id === 'overview') return true;
+        if (tab.id === 'security') return false; 
+        return adminAccess?.includes(tab.id) || adminAccess?.includes('all');
+    });
 
     return (
         <main className="section-padding" style={{ minHeight: '100vh', paddingTop: '120px', backgroundColor: 'var(--background)' }}>
@@ -152,7 +159,7 @@ export default function AdminDashboardPage() {
                         {activeTab === "students" && <StudentsSection students={data.students} courses={data.courses} refresh={loadInitialData} />}
                         {activeTab === "teachers" && <TeachersSection teachers={data.teachers} refresh={loadInitialData} />}
                         {activeTab === "library" && <LibrarySection libraryItems={data.libraryItems} refresh={loadInitialData} />}
-                        {activeTab === "security" && <SecuritySection />}
+                        {activeTab === "security" && isSuperAdmin && <SecuritySection />}
                     </motion.div>
                 </AnimatePresence>
             </div>
@@ -1347,3 +1354,4 @@ const unblockBtnStyle = {
     cursor: 'pointer',
     transition: 'all 0.2s ease'
 };
+

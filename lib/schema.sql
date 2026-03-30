@@ -83,6 +83,7 @@ CREATE OR REPLACE FUNCTION get_total_students()
 RETURNS TABLE (count bigint)
 LANGUAGE plpgsql
 SECURITY DEFINER
+SET search_path = public
 AS $$
 BEGIN
   -- Authorization Check
