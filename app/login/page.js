@@ -110,7 +110,7 @@ export default function LoginPage() {
                         <div style={{ marginBottom: '2rem' }}>
                             <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '0.5rem' }}>
                                 <label style={{ fontSize: '0.9rem', fontWeight: '600' }}>Password</label>
-                                <Link href="#" style={{ fontSize: '0.85rem', color: 'var(--saffron)' }}>Forgot Password?</Link>
+                                <Link href="/forgot-password" style={{ fontSize: '0.85rem', color: 'var(--saffron)' }}>Forgot Password?</Link>
                             </div>
                             <input
                                 type="password"

@@ -230,6 +230,20 @@ export const AuthProvider = ({ children }) => {
             return { success: false, error: "Something went wrong. Please try again." };
         }
     };
+
+    const resetPassword = async (email) => {
+        try {
+            const normalizedEmail = normalizeEmail(email);
+            const { error } = await supabase.auth.resetPasswordForEmail(normalizedEmail, {
+                redirectTo: `${window.location.origin}/reset-password`,
+            });
+            if (error) return { success: false, error };
+            return { success: true };
+        } catch (err) {
+            console.error("Reset Password Exception:", err);
+            return { success: false, error: { message: "Something went wrong. Please try again." } };
+        }
+    };
     // Change password and send security email notification
     const changePassword = async (newPassword) => {
         try {
@@ -291,6 +305,7 @@ export const AuthProvider = ({ children }) => {
             signInWithGoogle,
             sendOtp,
             verifyOtp,
+            resetPassword,
             refreshProfile,
             // Legacy aliases for backward compatibility if needed
             sendAdminOtp: sendOtp,
