@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from "react";
 import { useAuth } from "@/components/AuthContext";
+import { supabase } from "@/lib/supabase";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/Button";
 import Link from "next/link";
@@ -26,6 +27,19 @@ export default function LoginPage() {
             const { data, error } = await login(email, password);
             if (error) {
                 setError(error.message);
+                setIsLoading(false);
+                return;
+            }
+
+            // Role Check: If user is an Admin, we MUST force them to use the Admin Gateway with OTP.
+            // We fetch the profile immediately to check the role.
+            const { data: profile } = await supabase.from('profiles').select('role').eq('id', data.user.id).single();
+            
+            if (profile?.role === 'admin' || profile?.role === 'super_admin') {
+                // Log them out and redirect to admin login
+                await supabase.auth.signOut();
+                setError("Administrative account detected. Please use the Admin Portal for mandatory 2FA verification.");
+                setTimeout(() => router.push("/admin/login"), 3000);
             } else {
                 router.push("/dashboard");
             }

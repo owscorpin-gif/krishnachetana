@@ -27,8 +27,10 @@ export default function SignupPage() {
             if (result?.error) {
                 setError(result.error.message);
             } else if (result?.confirmationRequired) {
+                // If Supabase "Confirm Email" is ON, we show the confirmation status.
                 setConfirmationSent(true);
             } else {
+                // If Supabase "Confirm Email" is OFF, user was auto-logged in, go to dashboard.
                 router.push("/dashboard");
             }
         } catch (err) {
