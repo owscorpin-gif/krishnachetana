@@ -30,7 +30,7 @@ AS $$
 BEGIN
     -- STRICT ACCESS CONTROL: Only allow Super Admins to see this data
     IF (SELECT p.role FROM public.profiles p WHERE p.id = auth.uid()) != 'super_admin' THEN
-        RAISE EXCEPTION 'Access Denied: Super Admin Privileges Required.';
+        RAISE EXCEPTION 'Access Denied: Super Admin role not found for this account (%s)', (SELECT u.email FROM auth.users u WHERE u.id = auth.uid());
     END IF;
 
     RETURN QUERY
