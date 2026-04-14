@@ -6,6 +6,7 @@ import SectionHeading from "./SectionHeading";
 import { Button } from "./Button";
 import { publicApi } from "@/lib/publicApi";
 import Link from "next/link";
+import { formatImageUrl } from "@/lib/utils";
 
 export default function UpcomingLivePrograms() {
     const [events, setEvents] = useState([]);
@@ -56,7 +57,7 @@ export default function UpcomingLivePrograms() {
                         >
                                 <div style={{ width: '120px', flexShrink: 0, backgroundColor: 'var(--background)' }}>
                                 <img
-                                    src={event.image_url || "https://images.unsplash.com/photo-1524250502761-1ac6f2e30d43?auto=format&fit=crop&w=400&q=80"}
+                                    src={formatImageUrl(event.image_url) || "https://images.unsplash.com/photo-1524250502761-1ac6f2e30d43?auto=format&fit=crop&w=400&q=80"}
                                     alt={event.title}
                                     style={{ width: '100%', height: '100%', objectFit: 'cover' }}
                                 />

@@ -7,7 +7,7 @@ CREATE TABLE IF NOT EXISTS profiles (
     mobile TEXT,
     email TEXT,
     avatar_url TEXT,
-    role TEXT DEFAULT 'student' CHECK (role IN ('student', 'admin')),
+    role TEXT DEFAULT 'student' CHECK (role IN ('student', 'admin', 'super_admin')),
     created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
     updated_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
 );
@@ -16,9 +16,14 @@ CREATE TABLE IF NOT EXISTS profiles (
 DO $$
 BEGIN
     IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name='profiles' AND column_name='role') THEN
-        ALTER TABLE public.profiles ADD COLUMN role TEXT DEFAULT 'student' CHECK (role IN ('student', 'admin'));
+        ALTER TABLE public.profiles ADD COLUMN role TEXT DEFAULT 'student' CHECK (role IN ('student', 'admin', 'super_admin'));
     END IF;
 END $$;
+
+-- Force update the role constraint to include super_admin
+ALTER TABLE public.profiles DROP CONSTRAINT IF EXISTS profiles_role_check;
+ALTER TABLE public.profiles ADD CONSTRAINT profiles_role_check 
+CHECK (role IN ('student', 'admin', 'super_admin'));
 
 -- 2. Enrollments Table
 CREATE TABLE IF NOT EXISTS enrollments (
@@ -56,14 +61,14 @@ AS $$
 BEGIN
   RETURN EXISTS (
     SELECT 1 FROM public.profiles 
-    WHERE id = auth.uid() AND role = 'admin'
+    WHERE id = auth.uid() AND role IN ('admin', 'super_admin')
   );
 END;
 $$;
 
 -- 6. Clean and Recreate Policies
 DROP POLICY IF EXISTS "Profiles are viewable by owner and admins" ON profiles;
-DROP POLICY IF EXISTS "Admins can manage all profiles" ON profiles;
+DROP POLICY IF EXISTS "Owners and admins can manage profiles" ON profiles;
 DROP POLICY IF EXISTS "Enrollments are viewable by owner and admins" ON enrollments;
 DROP POLICY IF EXISTS "Admins can manage all enrollments" ON enrollments;
 DROP POLICY IF EXISTS "Certificates are viewable by everyone" ON certificates;
@@ -125,6 +130,9 @@ SELECT
     END
 FROM auth.users
 ON CONFLICT (id) DO UPDATE SET
-    role = EXCLUDED.role,
+    role = CASE 
+        WHEN profiles.role IN ('admin', 'super_admin') THEN profiles.role 
+        ELSE EXCLUDED.role 
+    END,
     full_name = COALESCE(profiles.full_name, EXCLUDED.full_name),
     mobile = COALESCE(profiles.mobile, EXCLUDED.mobile);

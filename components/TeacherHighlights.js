@@ -6,6 +6,7 @@ import SectionHeading from "./SectionHeading";
 import { publicApi } from "@/lib/publicApi";
 import { Button } from "./Button";
 import Link from "next/link";
+import { formatImageUrl } from "@/lib/utils";
 
 export default function TeacherHighlights() {
     const [teachers, setTeachers] = useState([]);
@@ -66,15 +67,18 @@ export default function TeacherHighlights() {
                                 width: '150px',
                                 height: '150px',
                                 margin: '0 auto 1.5rem auto',
-                                borderRadius: '50%',
+                                borderRadius: '24px', // Standardized rounded look
                                 overflow: 'hidden',
-                                backgroundColor: 'var(--ivory)',
-                                boxShadow: '0 10px 25px rgba(212, 168, 67, 0.15)'
+                                backgroundColor: 'var(--card-bg)',
+                                boxShadow: '0 10px 25px rgba(212, 168, 67, 0.15)',
+                                display: 'flex',
+                                alignItems: 'center',
+                                justifyContent: 'center'
                             }}>
                                 <img
-                                    src={teacher.image}
+                                    src={formatImageUrl(teacher.image)}
                                     alt={teacher.name}
-                                    style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                                    style={{ width: '100%', height: '100%', objectFit: 'contain' }}
                                 />
                             </div>
 

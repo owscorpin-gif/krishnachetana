@@ -8,6 +8,7 @@ import { Button } from "@/components/Button";
 import SectionHeading from "@/components/SectionHeading";
 import { adminApi } from "@/lib/adminApi";
 import * as securityActions from "@/app/security_actions";
+import { formatImageUrl } from "@/lib/utils";
 
 export default function AdminDashboardPage() {
     const { user, isAdmin, isSuperAdmin, adminAccess, isLoading: authLoading } = useAuth();
@@ -21,6 +22,8 @@ export default function AdminDashboardPage() {
         students: [],
         teachers: [],
         libraryItems: [],
+        rituals: [],
+        bookings: [],
         stats: { students: 0, courses: 0, lessons: 0 }
     });
 
@@ -41,17 +44,36 @@ export default function AdminDashboardPage() {
     const loadInitialData = async () => {
         setIsLoading(true);
         try {
-            const [categories, courses, students, stats, teachers, libraryItems] = await Promise.all([
-                adminApi.getCategories(),
-                adminApi.getCourses(),
-                adminApi.getStudents(),
-                adminApi.getStats(),
-                adminApi.getTeachers(),
-                adminApi.getLibraryItems()
+            // Helper to wrap promises and prevent entire chain failure
+            const wrap = (promise, label) => promise.catch(err => {
+                console.error(`Error loading ${label}:`, err.message || err);
+                return null; // Return null so the rest can continue
+            });
+
+            const [categories, courses, students, stats, teachers, libraryItems, rituals, bookings] = await Promise.all([
+                wrap(adminApi.getCategories(), 'Categories'),
+                wrap(adminApi.getCourses(), 'Courses'),
+                wrap(adminApi.getStudents(), 'Students'),
+                wrap(adminApi.getStats(), 'Stats'),
+                wrap(adminApi.getTeachers(), 'Teachers'),
+                wrap(adminApi.getLibraryItems(), 'Library Items'),
+                wrap(adminApi.getRituals(), 'Rituals'),
+                wrap(adminApi.getBookings(), 'Bookings')
             ]);
-            setData(prev => ({ ...prev, categories, courses, students, stats, teachers, libraryItems }));
+            
+            setData(prev => ({ 
+                ...prev, 
+                categories: categories || [], 
+                courses: courses || [], 
+                students: students || [], 
+                stats: stats || prev.stats, 
+                teachers: teachers || [], 
+                libraryItems: libraryItems || [], 
+                rituals: rituals || [], 
+                bookings: bookings || [] 
+            }));
         } catch (err) {
-            console.error("Error loading data:", err);
+            console.error("Critical error in dashboard load:", err.message || err);
         } finally {
             setIsLoading(false);
         }
@@ -84,6 +106,7 @@ export default function AdminDashboardPage() {
         { id: "students", label: "Students", icon: "👥" },
         { id: "teachers", label: "Teachers", icon: "📿" },
         { id: "library", label: "Library", icon: "📖" },
+        { id: "rituals", label: "Rituals & Pooja", icon: "🔥" },
         { id: "security", label: "Security", icon: "🛡️" }
     ];
 
@@ -159,6 +182,7 @@ export default function AdminDashboardPage() {
                         {activeTab === "students" && <StudentsSection students={data.students} courses={data.courses} refresh={loadInitialData} />}
                         {activeTab === "teachers" && <TeachersSection teachers={data.teachers} refresh={loadInitialData} />}
                         {activeTab === "library" && <LibrarySection libraryItems={data.libraryItems} refresh={loadInitialData} />}
+                        {activeTab === "rituals" && <RitualsSection data={data} refresh={loadInitialData} isSuperAdmin={isSuperAdmin} />}
                         {activeTab === "security" && isSuperAdmin && <SecuritySection />}
                     </motion.div>
                 </AnimatePresence>
@@ -166,6 +190,8 @@ export default function AdminDashboardPage() {
         </main>
     );
 }
+
+// --- HELPERS ---
 
 // --- SUB-COMPONENTS ---
 
@@ -203,10 +229,16 @@ function TeachersSection({ teachers, refresh }) {
         e.preventDefault();
         setLoading(true);
         try {
-            await adminApi.createTeacher(newItem);
+            console.log("[UI] Submitting Teacher Form...");
+            await adminApi.createTeacher({
+                ...newItem,
+                image: formatImageUrl(newItem.image)
+            });
+            alert("Sacred Teacher record successfully manifested in the database!");
             setNewItem({ name: '', slug: '', specialty: '', bio: '', image: '', course_count: 0 });
-            refresh();
+            await refresh();
         } catch (err) {
+            console.error("[UI] Creation Error:", err);
             alert("Error creating teacher: " + err.message);
         } finally {
             setLoading(false);
@@ -285,7 +317,7 @@ function TeachersSection({ teachers, refresh }) {
                         {teachers.map(teacher => (
                             <tr key={teacher.id} style={tableRowStyle}>
                                 <td>
-                                    <img src={teacher.image} alt={teacher.name} style={{ width: '40px', height: '40px', borderRadius: '50%', objectFit: 'cover' }} />
+                                    <img src={formatImageUrl(teacher.image)} alt={teacher.name} style={{ width: '40px', height: '40px', borderRadius: '50%', objectFit: 'cover' }} />
                                 </td>
                                 <td style={{ fontWeight: '700' }}>{teacher.name}</td>
                                 <td style={{ opacity: 0.6 }}>{teacher.specialty}</td>
@@ -309,7 +341,10 @@ function LibrarySection({ libraryItems, refresh }) {
         e.preventDefault();
         setLoading(true);
         try {
-            await adminApi.createLibraryItem(newItem);
+            await adminApi.createLibraryItem({
+                ...newItem,
+                image_url: formatImageUrl(newItem.image_url)
+            });
             setNewItem({ title: '', category: 'Articles', duration: '', image_url: '', content_url: '' });
             refresh();
         } catch (err) {
@@ -364,7 +399,7 @@ function LibrarySection({ libraryItems, refresh }) {
                         {libraryItems?.map(item => (
                             <tr key={item.id} style={tableRowStyle}>
                                 <td>
-                                    <img src={item.image_url || 'https://via.placeholder.com/40'} alt={item.title} style={{ width: '40px', height: '40px', borderRadius: '8px', objectFit: 'cover' }} />
+                                    <img src={formatImageUrl(item.image_url) || 'https://via.placeholder.com/40'} alt={item.title} style={{ width: '40px', height: '40px', borderRadius: '8px', objectFit: 'cover' }} />
                                 </td>
                                 <td style={{ fontWeight: '700' }}>{item.title}</td>
                                 <td>{item.category}</td>
@@ -473,17 +508,7 @@ function CoursesSection({ courses, categories, teachers, refresh }) {
     });
     const [loading, setLoading] = useState(false);
 
-    // Helper to convert Google Drive share links to direct image links
-    const formatImageUrl = (url) => {
-        if (!url) return "";
-        if (url.includes("drive.google.com")) {
-            const fileIdMatch = url.match(/\/file\/d\/([^\/]+)/) || url.match(/id=([^\/&]+)/);
-            if (fileIdMatch && fileIdMatch[1]) {
-                return `https://drive.google.com/uc?export=view&id=${fileIdMatch[1]}`;
-            }
-        }
-        return url;
-    };
+
 
     const handleSubmit = async (e) => {
         e.preventDefault();
@@ -495,6 +520,7 @@ function CoursesSection({ courses, categories, teachers, refresh }) {
                 start_date: newItem.start_date ? new Date(newItem.start_date).toISOString() : null,
                 level: newItem.level
             });
+            alert("Sacred Course successfully launched!");
             setNewItem({
                 title: '', slug: '', category_id: '', course_type: 'free', unlock_mode: 'open',
                 teacher: '', price: 'Free', image_url: '', description: '', start_date: '', level: 'Beginner'
@@ -593,12 +619,34 @@ function CoursesSection({ courses, categories, teachers, refresh }) {
                             onChange={e => setNewItem({ ...newItem, price: e.target.value })}
                             style={inputStyle}
                         />
-                        <input
-                            placeholder="Image URL (Drive link OK)"
-                            value={newItem.image_url}
-                            onChange={e => setNewItem({ ...newItem, image_url: e.target.value })}
-                            style={inputStyle}
-                        />
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+                            <input
+                                placeholder="Image URL (1280x720 recommended for 16:9 display)"
+                                value={newItem.image_url}
+                                onChange={e => setNewItem({ ...newItem, image_url: e.target.value })}
+                                style={inputStyle}
+                            />
+                            {newItem.image_url && (
+                                <div style={{ 
+                                    width: '100%', 
+                                    aspectRatio: '16/9', 
+                                    borderRadius: '12px', 
+                                    overflow: 'hidden', 
+                                    border: '1px solid var(--border)',
+                                    backgroundColor: 'rgba(0,0,0,0.05)',
+                                    display: 'flex',
+                                    alignItems: 'center',
+                                    justifyContent: 'center'
+                                }}>
+                                    <img 
+                                        src={formatImageUrl(newItem.image_url)} 
+                                        alt="Preview" 
+                                        style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                                        onError={(e) => { e.target.style.display = 'none'; e.target.parentElement.innerHTML = '<span style="font-size: 0.8rem; opacity: 0.5;">Invalid Image URL</span>'; }}
+                                    />
+                                </div>
+                            )}
+                        </div>
                         <input
                             type="datetime-local"
                             title="Start Date & Time (Optional)"
@@ -638,8 +686,8 @@ function CoursesSection({ courses, categories, teachers, refresh }) {
                         <tr key={course.id} style={tableRowStyle}>
                             <td style={{ padding: '0.5rem' }}>
                                 <div style={{
-                                    width: '60px',
-                                    height: '34px',
+                                    width: '64px',
+                                    aspectRatio: '16/9',
                                     borderRadius: '4px',
                                     overflow: 'hidden',
                                     backgroundColor: 'rgba(255,255,255,0.05)',
@@ -1076,7 +1124,197 @@ function StudentsSection({ students, courses, refresh }) {
     );
 }
 
-// --- STYLES ---
+
+function RitualsSection({ data, refresh, isSuperAdmin }) {
+    const [subTab, setSubTab] = useState("bookings"); // or rituals
+    const [loading, setLoading] = useState(false);
+    const [newRitual, setNewRitual] = useState({ id: null, title: '', description: '', price: 'From $108', video_url: '' });
+
+    const handleCreateRitual = async (e) => {
+        e.preventDefault();
+        setLoading(true);
+        try {
+            await adminApi.manageRitual(newRitual);
+            setNewRitual({ id: null, title: '', description: '', price: 'From $108', video_url: '' });
+            refresh();
+        } catch (err) {
+            alert(err.message);
+        } finally {
+            setLoading(false);
+        }
+    };
+
+    const handleEditSelect = (ritual) => {
+        setNewRitual({
+            id: ritual.id,
+            title: ritual.title,
+            description: ritual.description || '',
+            price: ritual.price || 'From $108',
+            video_url: ritual.video_url || ''
+        });
+        // Optional: Scroll to form
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+    };
+
+    const handleCancelEdit = () => {
+        setNewRitual({ id: null, title: '', description: '', price: 'From $108', video_url: '' });
+    };
+
+    const handleUpdateStatus = async (id, status) => {
+        try {
+            await adminApi.updateBookingStatus(id, status);
+            refresh();
+        } catch (err) { alert(err.message); }
+    };
+
+    const handleAssignAdmin = async (bookingId, adminId) => {
+        try {
+            await adminApi.assignBookingAdmin(bookingId, adminId);
+            refresh();
+        } catch (err) { alert(err.message); }
+    };
+
+    return (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '2rem' }}>
+            <div style={{ display: 'flex', gap: '1rem', borderBottom: '1px solid var(--border)', paddingBottom: '1rem' }}>
+                <button 
+                    onClick={() => setSubTab("bookings")} 
+                    style={{ background: 'none', border: 'none', padding: '10px 20px', cursor: 'pointer', fontWeight: '700', color: subTab === 'bookings' ? 'var(--saffron)' : 'var(--foreground)', opacity: subTab === 'bookings' ? 1 : 0.5 }}
+                >
+                    Bookings Queue ({data.bookings?.filter(b => b.status === 'pending').length || 0})
+                </button>
+                <button 
+                    onClick={() => setSubTab("manage")} 
+                    style={{ background: 'none', border: 'none', padding: '10px 20px', cursor: 'pointer', fontWeight: '700', color: subTab === 'manage' ? 'var(--saffron)' : 'var(--foreground)', opacity: subTab === 'manage' ? 1 : 0.5 }}
+                >
+                    Manage Ritual Types
+                </button>
+            </div>
+
+            {subTab === "manage" && (
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 2fr', gap: '3rem' }}>
+                    <div style={{ backgroundColor: 'var(--card-bg)', padding: '2rem', borderRadius: '24px', border: '1px solid var(--border)' }}>
+                        <h3 style={{ marginBottom: '1.5rem', color: 'var(--maroon)' }}>
+                            {newRitual.id ? "Edit Sacred Ritual" : "Add New Yagya/Pooja"}
+                        </h3>
+                        <form onSubmit={handleCreateRitual} style={{ display: 'flex', flexDirection: 'column', gap: '1.2rem' }}>
+                            <input placeholder="Title (e.g. Maha Mrityunjaya Japa)" required value={newRitual.title} onChange={e => setNewRitual({...newRitual, title: e.target.value})} style={inputStyle} />
+                            <textarea placeholder="Description" value={newRitual.description} onChange={e => setNewRitual({...newRitual, description: e.target.value})} style={{ ...inputStyle, minHeight: '100px' }} />
+                            <input placeholder="Price Display (e.g. From $108)" value={newRitual.price} onChange={e => setNewRitual({...newRitual, price: e.target.value})} style={inputStyle} />
+                            <input placeholder="YouTube Video URL (Preferred)" value={newRitual.video_url} onChange={e => setNewRitual({...newRitual, video_url: e.target.value})} style={inputStyle} />
+                            <div style={{ display: 'flex', gap: '1rem' }}>
+                                <Button type="submit" disabled={loading} style={{ flex: 1 }}>
+                                    {loading ? "Saving..." : newRitual.id ? "Update Ritual" : "Manifest Ritual"}
+                                </Button>
+                                {newRitual.id && (
+                                    <button type="button" onClick={handleCancelEdit} style={{ padding: '0 20px', borderRadius: '12px', border: '1px solid var(--border)', background: 'none', cursor: 'pointer' }}>
+                                        Cancel
+                                    </button>
+                                )}
+                            </div>
+                        </form>
+                    </div>
+                    <div>
+                        <table style={tableStyle}>
+                            <thead>
+                                <tr style={tableHeaderStyle}>
+                                    <th>Title</th>
+                                    <th>Price</th>
+                                    <th>Video</th>
+                                    <th>Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {data.rituals?.map(ritual => (
+                                    <tr key={ritual.id} style={tableRowStyle}>
+                                        <td style={{ fontWeight: '700' }}>{ritual.title}</td>
+                                        <td>{ritual.price}</td>
+                                        <td style={{ fontSize: '0.8rem', maxWidth: '200px', overflow: 'hidden', textOverflow: 'ellipsis' }}>{ritual.video_url || 'None'}</td>
+                                        <td>
+                                            <div style={{ display: 'flex', gap: '1rem' }}>
+                                                <button style={{ ...deleteBtnStyle, color: 'var(--saffron)' }} onClick={() => handleEditSelect(ritual)}>Edit</button>
+                                                <button style={deleteBtnStyle} onClick={async () => { if(confirm("Remove?")) { await adminApi.manageRitual({...ritual, delete: true}); refresh(); } }}>Delete</button>
+                                            </div>
+                                        </td>
+                                    </tr>
+                                ))}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            )}
+
+            {subTab === "bookings" && (
+                <div>
+                    <table style={tableStyle}>
+                        <thead>
+                            <tr style={tableHeaderStyle}>
+                                <th>Date</th>
+                                <th>Ritual</th>
+                                <th>User Info</th>
+                                <th>Status</th>
+                                {isSuperAdmin && <th>Assign Admin</th>}
+                                <th>Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {data.bookings?.map(booking => (
+                                <tr key={booking.id} style={tableRowStyle}>
+                                    <td style={{ fontSize: '0.85rem' }}>{new Date(booking.created_at).toLocaleDateString()}</td>
+                                    <td style={{ fontWeight: '700' }}>{booking.rituals?.title || 'Loading...'}</td>
+                                    <td>
+                                        <div style={{ fontWeight: '600' }}>{booking.user_name}</div>
+                                        <div style={{ fontSize: '0.8rem', opacity: 0.6 }}>Mb: {booking.mobile}</div>
+                                        {booking.whatsapp && <div style={{ fontSize: '0.8rem', color: '#25D366' }}>WA: {booking.whatsapp}</div>}
+                                    </td>
+                                    <td>
+                                        <span style={{ 
+                                            padding: '4px 8px', borderRadius: '4px', fontSize: '11px', fontWeight: '800', textTransform: 'uppercase',
+                                            backgroundColor: booking.status === 'pending' ? 'rgba(245, 158, 11, 0.1)' : 'rgba(16, 185, 129, 0.1)',
+                                            color: booking.status === 'pending' ? '#f59e0b' : '#10b981'
+                                        }}>{booking.status}</span>
+                                        {booking.assigned_admin?.full_name && (
+                                            <div style={{ fontSize: '10px', marginTop: '4px', opacity: 0.7, color: 'var(--maroon)' }}>
+                                                Admin: {booking.assigned_admin.full_name}
+                                            </div>
+                                        )}
+                                    </td>
+                                    {isSuperAdmin && (
+                                        <td>
+                                            <select 
+                                                style={{ ...inputStyle, padding: '4px', fontSize: '0.8rem' }}
+                                                value={booking.assigned_admin_id || ''}
+                                                onChange={(e) => handleAssignAdmin(booking.id, e.target.value)}
+                                            >
+                                                <option value="">Assign Advisor...</option>
+                                                {/* Profiles with admin or super_admin roles */}
+                                                {data.students?.filter(s => s.role === 'admin' || s.role === 'super_admin').map(a => (
+                                                    <option key={a.id} value={a.id}>{a.full_name}</option>
+                                                ))}
+                                            </select>
+                                        </td>
+                                    )}
+                                    <td>
+                                        <div style={{ display: 'flex', gap: '0.5rem' }}>
+                                            <button 
+                                                onClick={() => handleUpdateStatus(booking.id, 'confirmed')} 
+                                                style={{ ...deleteBtnStyle, backgroundColor: '#10b981', color: 'white', border: 'none', padding: '4px 8px' }}
+                                            >Confirm</button>
+                                            <button 
+                                                onClick={() => handleUpdateStatus(booking.id, 'completed')} 
+                                                style={{ ...deleteBtnStyle, backgroundColor: 'var(--maroon)', color: 'white', border: 'none', padding: '4px 8px' }}
+                                            >Complete</button>
+                                        </div>
+                                    </td>
+                                </tr>
+                            ))}
+                        </tbody>
+                    </table>
+                </div>
+            )}
+        </div>
+    );
+}
 
 const inputStyle = {
     width: '100%',

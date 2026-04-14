@@ -5,6 +5,7 @@ import { publicApi } from "@/lib/publicApi";
 import CourseCard from "@/components/CourseCard";
 import { Button } from "@/components/Button";
 import Link from "next/link";
+import { formatImageUrl } from "@/lib/utils";
 
 export default function TeacherProfile({ params }) {
     const resolvedParams = use(params);
@@ -56,11 +57,18 @@ export default function TeacherProfile({ params }) {
             <section style={{ backgroundColor: 'var(--ivory)', padding: '80px 0', borderBottom: '1px solid var(--border)' }}>
                 <div className="container" style={{ display: 'flex', gap: '4rem', alignItems: 'center' }}>
                     <div style={{
-                        backgroundColor: 'var(--ivory)',
+                        width: '350px',
+                        height: '350px',
+                        borderRadius: '30px',
+                        overflow: 'hidden',
+                        backgroundColor: 'var(--card-bg)',
                         boxShadow: '0 20px 40px rgba(0, 0, 0, 0.1)',
-                        flexShrink: 0
+                        flexShrink: 0,
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center'
                     }}>
-                        <img src={teacher.image} alt={teacher.name} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                        <img src={formatImageUrl(teacher.image)} alt={teacher.name} style={{ width: '100%', height: '100%', objectFit: 'contain' }} />
                     </div>
 
                     <div>
@@ -74,18 +82,22 @@ export default function TeacherProfile({ params }) {
                             {teacher.specialty}
                         </p>
                         <p style={{ fontSize: '1.1rem', lineHeight: '1.8', opacity: 0.8, maxWidth: '700px', marginBottom: '2rem' }}>
-                            {teacher.bio} Lorem ipsum dolor sit amet, consectetur adipiscing elit. Satius est vitae, inquit, bona praeterita non effluere sapienti, mala meminisse non oportere.
+                            {teacher.bio}
                         </p>
                         <div style={{ display: 'flex', gap: '1rem' }}>
-                            <Button variant="primary">Follow Guru</Button>
-                            <Button variant="outline">Watch Intro</Button>
+                            <Button 
+                                variant="primary" 
+                                onClick={() => document.getElementById('teacher-courses')?.scrollIntoView({ behavior: 'smooth' })}
+                            >
+                                View Courses ({teacherCourses.length})
+                            </Button>
                         </div>
                     </div>
                 </div>
             </section>
 
             {/* Courses by Teacher */}
-            <section className="section-padding">
+            <section className="section-padding" id="teacher-courses">
                 <div className="container">
                     <h2 style={{ fontFamily: 'var(--font-serif)', fontSize: '2.5rem', marginBottom: '3rem' }}>
                         Courses by {teacher.name}

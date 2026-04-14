@@ -6,6 +6,7 @@ import { publicApi } from "@/lib/publicApi";
 import { Button } from "@/components/Button";
 import Link from "next/link";
 import { motion } from "framer-motion";
+import { formatImageUrl } from "@/lib/utils";
 
 export default function TeachersPage() {
     const [teachers, setTeachers] = useState([]);
@@ -75,15 +76,18 @@ export default function TeachersPage() {
                                 width: '180px',
                                 height: '180px',
                                 margin: '0 auto 1.5rem auto',
-                                borderRadius: '50%',
+                                borderRadius: '30px', // Match the profile page's rounded square look
                                 overflow: 'hidden',
-                                backgroundColor: 'var(--ivory)',
-                                boxShadow: '0 10px 25px rgba(212, 168, 67, 0.15)'
+                                backgroundColor: 'var(--card-bg)',
+                                boxShadow: '0 10px 25px rgba(212, 168, 67, 0.15)',
+                                display: 'flex',
+                                alignItems: 'center',
+                                justifyContent: 'center'
                             }}>
                                 <img
-                                    src={teacher.image}
+                                    src={formatImageUrl(teacher.image)}
                                     alt={teacher.name}
-                                    style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                                    style={{ width: '100%', height: '100%', objectFit: 'contain' }}
                                 />
                             </div>
 

@@ -1,13 +1,13 @@
 "use server";
 
-import { createClient } from "@/lib/supabase/server";
+import { createClient, createAdminClient } from "@/lib/supabase/server";
 import { secureHandleError } from "@/lib/api_security";
 
 /**
  * Persists a security event to the database.
  */
 export async function logSecurityEventToDb(eventData) {
-    const supabase = await createClient();
+    const supabase = await createAdminClient();
     const { eventType, severity, userId, ipAddress, metadata } = eventData;
 
     try {
@@ -111,7 +111,7 @@ export async function unblockIp(ip) {
         if (!user) throw new Error("Unauthorized");
 
         const { data: profile } = await supabase.from('profiles').select('role').eq('id', user.id).single();
-        if (profile?.role !== 'admin') throw new Error("Unauthorized");
+        if (profile?.role !== 'admin' && profile?.role !== 'super_admin') throw new Error("Unauthorized");
 
         await supabase
             .from('blocked_ips')
@@ -133,7 +133,7 @@ export async function unlockAccount(email) {
         if (!user) throw new Error("Unauthorized");
 
         const { data: profile } = await supabase.from('profiles').select('role').eq('id', user.id).single();
-        if (profile?.role !== 'admin') throw new Error("Unauthorized");
+        if (profile?.role !== 'admin' && profile?.role !== 'super_admin') throw new Error("Unauthorized");
 
         await supabase
             .from('login_attempts')
@@ -181,7 +181,7 @@ export async function getSecurityLogs(limit = 50) {
         if (!user) return [];
 
         const { data: profile } = await supabase.from('profiles').select('role').eq('id', user.id).single();
-        if (profile?.role !== 'admin') return [];
+        if (profile?.role !== 'admin' && profile?.role !== 'super_admin') return [];
 
         const { data, error } = await supabase
             .from('security_logs')
@@ -204,7 +204,7 @@ export async function getBlockedIps() {
         if (!user) return [];
 
         const { data: profile } = await supabase.from('profiles').select('role').eq('id', user.id).single();
-        if (profile?.role !== 'admin') return [];
+        if (profile?.role !== 'admin' && profile?.role !== 'super_admin') return [];
 
         const { data, error } = await supabase
             .from('blocked_ips')
@@ -226,7 +226,7 @@ export async function getLoginAttempts() {
         if (!user) return [];
 
         const { data: profile } = await supabase.from('profiles').select('role').eq('id', user.id).single();
-        if (profile?.role !== 'admin') return [];
+        if (profile?.role !== 'admin' && profile?.role !== 'super_admin') return [];
 
         const { data, error } = await supabase
             .from('login_attempts')
@@ -247,7 +247,7 @@ export async function getActiveSessions(limit = 100) {
         if (!user) return [];
 
         const { data: profile } = await supabase.from('profiles').select('role').eq('id', user.id).single();
-        if (profile?.role !== 'admin') return [];
+        if (profile?.role !== 'admin' && profile?.role !== 'super_admin') return [];
 
         const { data, error } = await supabase
             .from('user_sessions')
@@ -337,7 +337,7 @@ export async function getSuspiciousScore(userId) {
         if (!user) return 0;
 
         const { data: profile } = await supabase.from('profiles').select('role').eq('id', user.id).single();
-        if (profile?.role !== 'admin') return 0;
+        if (profile?.role !== 'admin' && profile?.role !== 'super_admin') return 0;
 
         // 1. Check for significant IP changes
         const { count: ipChanges } = await supabase

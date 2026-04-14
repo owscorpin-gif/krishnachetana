@@ -6,7 +6,7 @@ DROP CONSTRAINT IF EXISTS profiles_role_check;
 
 ALTER TABLE public.profiles 
 ADD CONSTRAINT profiles_role_check 
-CHECK (role IN ('student', 'admin'));
+CHECK (role IN ('student', 'admin', 'super_admin'));
 
 -- 2. Helper function to check enrollment (Paid Status)
 CREATE OR REPLACE FUNCTION public.is_enrolled(course_uuid UUID)

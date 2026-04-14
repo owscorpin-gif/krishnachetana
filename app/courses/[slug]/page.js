@@ -4,6 +4,8 @@ import { Button } from "@/components/Button";
 import Link from "next/link";
 import { generateLessonToken } from "@/lib/security";
 import { redirect } from "next/navigation";
+import { formatImageUrl } from "@/lib/utils";
+import { enrollInCourseAction } from "@/app/course_actions";
 
 export default async function CourseDetail({ params }) {
     const { slug } = await params;
@@ -141,6 +143,21 @@ export default async function CourseDetail({ params }) {
                         )) : (
                             <p style={{ opacity: 0.6 }}>Curriculum details coming soon...</p>
                         )}
+                        
+                        {!isEnrolled && !isAdmin && (
+                            <div style={{ 
+                                marginTop: '1.5rem', 
+                                padding: '1.5rem', 
+                                backgroundColor: 'var(--saffron-light)', 
+                                border: '1px solid var(--gold)', 
+                                borderRadius: '12px',
+                                textAlign: 'center'
+                            }}>
+                                <p style={{ margin: 0, fontWeight: '600', color: 'var(--maroon)' }}>
+                                    {isGuest ? "Register or Login to unlock full access to all lessons!" : "Enroll now to unlock the full sacred curriculum!"}
+                                </p>
+                            </div>
+                        )}
                     </div>
                 </div>
 
@@ -156,13 +173,13 @@ export default async function CourseDetail({ params }) {
                     }}>
                         <div style={{
                             width: '100%',
-                            height: '200px',
+                            aspectRatio: '16/9',
                             borderRadius: '16px',
                             overflow: 'hidden',
                             marginBottom: '1.5rem',
                             backgroundColor: 'var(--background)'
                         }}>
-                            <img src={course.image_url || 'https://images.unsplash.com/photo-1545062990-4a95e8e4b787?auto=format&fit=crop&w=800&q=80'} alt={course.title} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                            <img src={formatImageUrl(course.image_url) || 'https://images.unsplash.com/photo-1545062990-4a95e8e4b787?auto=format&fit=crop&w=800&q=80'} alt={course.title} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
                         </div>
 
                         <h3 style={{ fontSize: '2.5rem', fontWeight: '800', marginBottom: '1.5rem' }}>
@@ -182,9 +199,13 @@ export default async function CourseDetail({ params }) {
                                 </Button>
                             </Link>
                         ) : (
-                            <Button variant="primary" style={{ width: '100%', marginBottom: '1rem' }}>
-                                {isFree ? "Enroll for Free" : "Enroll Now"}
-                            </Button>
+                            <form action={enrollInCourseAction}>
+                                <input type="hidden" name="courseId" value={course.id} />
+                                <input type="hidden" name="slug" value={course.slug} />
+                                <Button variant="primary" type="submit" style={{ width: '100%', marginBottom: '1rem' }}>
+                                    {isFree ? "Enroll for Free" : "Enroll Now"}
+                                </Button>
+                            </form>
                         )}
 
                         <p style={{ fontSize: '0.85rem', opacity: 0.6, marginBottom: '2rem' }}>

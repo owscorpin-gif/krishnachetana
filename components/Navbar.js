@@ -6,12 +6,59 @@ import { motion, AnimatePresence } from "framer-motion";
 import { Button } from "./Button";
 import { useTheme } from "./ThemeProvider";
 import { useAuth } from "@/components/AuthContext";
+import { formatImageUrl } from "@/lib/utils";
+import { supabase } from "@/lib/supabase";
 
 export default function Navbar() {
     const [isScrolled, setIsScrolled] = useState(false);
     const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
     const { theme, toggleTheme } = useTheme();
     const { user, profile, isSuperAdmin, logout, isAdmin } = useAuth();
+    const [notificationCount, setNotificationCount] = useState(0);
+
+    useEffect(() => {
+        if (isAdmin && user) {
+            fetchNotifications();
+            // Optional: Set up real-time listener or polling
+            const interval = setInterval(fetchNotifications, 60000); 
+            return () => clearInterval(interval);
+        }
+    }, [isAdmin, user]);
+
+    const fetchNotifications = async () => {
+        try {
+            const { count, error } = await supabase
+                .from('notifications')
+                .select('*', { count: 'exact', head: true })
+                .eq('user_id', user.id)
+                .eq('is_read', false);
+            
+            if (!error) setNotificationCount(count || 0);
+        } catch (err) {
+            console.error("Error fetching notification count:", err);
+        }
+    };
+
+    const NotificationBadge = () => {
+        if (notificationCount === 0) return null;
+        return (
+            <span style={{
+                backgroundColor: 'var(--maroon)',
+                color: 'white',
+                borderRadius: '50%',
+                width: '18px',
+                height: '18px',
+                fontSize: '10px',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                fontWeight: '900',
+                border: '2px solid var(--nav-bg)'
+            }}>
+                {notificationCount > 9 ? '9+' : notificationCount}
+            </span>
+        );
+    };
 
     useEffect(() => {
         const handleScroll = () => {
@@ -27,7 +74,7 @@ export default function Navbar() {
         { name: "Teachers", href: "/teachers" },
         { name: "Learning Paths", href: "/paths" },
         { name: "Library", href: "/library" },
-        { name: "Community", href: "/community" },
+        { name: "Book a Yajna", href: "/services" },
     ];
 
     return (
@@ -110,6 +157,7 @@ export default function Navbar() {
                                 <Link
                                     href="/admin/dashboard"
                                     style={{
+                                        position: 'relative',
                                         color: 'var(--saffron)',
                                         fontWeight: '700',
                                         fontSize: '0.85rem',
@@ -117,15 +165,19 @@ export default function Navbar() {
                                         letterSpacing: '0.05rem',
                                         padding: '6px 12px',
                                         border: '1px solid var(--saffron)',
-                                        borderRadius: '8px'
+                                        borderRadius: '8px',
+                                        display: 'flex',
+                                        alignItems: 'center',
+                                        gap: '8px'
                                     }}
                                 >
                                     Admin Gateway
+                                    <NotificationBadge />
                                 </Link>
                             )}
                             <Link href={isSuperAdmin ? "/superadmin/dashboard" : "/dashboard"} style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
                                 <img
-                                    src={profile?.avatar_url || user.user_metadata?.avatar_url || `https://api.dicebear.com/7.x/avataaars/svg?seed=${user.email}`}
+                                    src={formatImageUrl(profile?.avatar_url || user.user_metadata?.avatar_url || `https://api.dicebear.com/7.x/avataaars/svg?seed=${user.email}`)}
                                     alt={profile?.full_name || user.user_metadata?.full_name || user.email}
                                     style={{ width: '32px', height: '32px', borderRadius: '50%', border: '2px solid var(--gold)', backgroundColor: 'var(--ivory)' }}
                                 />
@@ -249,7 +301,7 @@ export default function Navbar() {
                                             style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}
                                         >
                                             <img
-                                                src={profile?.avatar_url || user.user_metadata?.avatar_url || `https://api.dicebear.com/7.x/avataaars/svg?seed=${user.email}`}
+                                                src={formatImageUrl(profile?.avatar_url || user.user_metadata?.avatar_url || `https://api.dicebear.com/7.x/avataaars/svg?seed=${user.email}`)}
                                                 alt={profile?.full_name || user.user_metadata?.full_name || user.email}
                                                 style={{ width: '40px', height: '40px', borderRadius: '50%', border: '2px solid var(--gold)', backgroundColor: 'var(--ivory)' }}
                                             />

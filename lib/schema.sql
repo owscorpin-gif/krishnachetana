@@ -11,7 +11,7 @@ CREATE TABLE IF NOT EXISTS categories (
 );
 
 -- Courses Table
-CREATE TABLE courses (
+CREATE TABLE IF NOT EXISTS courses (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
     title TEXT NOT NULL,
     slug TEXT UNIQUE NOT NULL,
@@ -22,12 +22,37 @@ CREATE TABLE courses (
     teacher TEXT,
     image_url TEXT,
     price TEXT,
+    level TEXT DEFAULT 'Beginner',
+    start_date TIMESTAMP WITH TIME ZONE,
     rating DECIMAL(3,2) DEFAULT 0.0,
     created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
 );
 
+-- Teachers Table
+CREATE TABLE IF NOT EXISTS teachers (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    name TEXT NOT NULL,
+    slug TEXT UNIQUE NOT NULL,
+    specialty TEXT,
+    bio TEXT,
+    image TEXT,
+    course_count INTEGER DEFAULT 0,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
+);
+
+-- Library Items Table
+CREATE TABLE IF NOT EXISTS library_items (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    title TEXT NOT NULL,
+    category TEXT CHECK (category IN ('Articles', 'Scriptures', 'Audio', 'Meditations')) DEFAULT 'Articles',
+    duration TEXT,
+    image_url TEXT,
+    content_url TEXT NOT NULL,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
+);
+
 -- Lessons Table
-CREATE TABLE lessons (
+CREATE TABLE IF NOT EXISTS lessons (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
     course_id UUID REFERENCES courses(id) ON DELETE CASCADE,
     title TEXT NOT NULL,
@@ -42,7 +67,7 @@ CREATE TABLE lessons (
 );
 
 -- User Progress Table
-CREATE TABLE user_progress (
+CREATE TABLE IF NOT EXISTS user_progress (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
     user_id UUID NOT NULL, -- Link to Auth user
     lesson_id UUID REFERENCES lessons(id) ON DELETE CASCADE,
@@ -55,7 +80,7 @@ CREATE TABLE user_progress (
 );
 
 -- Quizzes Table
-CREATE TABLE quizzes (
+CREATE TABLE IF NOT EXISTS quizzes (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
     lesson_id UUID REFERENCES lessons(id) ON DELETE CASCADE,
     title TEXT,
@@ -65,7 +90,7 @@ CREATE TABLE quizzes (
 );
 
 -- Quiz Results Table
-CREATE TABLE quiz_results (
+CREATE TABLE IF NOT EXISTS quiz_results (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
     user_id UUID NOT NULL,
     lesson_id UUID REFERENCES lessons(id) ON DELETE CASCADE,

@@ -1,5 +1,9 @@
 -- Database Security Hardening (RLS & Least Privilege)
 
+-- 0. Ensure Required Extensions
+CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
+CREATE EXTENSION IF NOT EXISTS "pgcrypto";
+
 -- 1. Enable RLS on all tables (Consolidated)
 ALTER TABLE IF EXISTS categories ENABLE ROW LEVEL SECURITY;
 ALTER TABLE IF EXISTS courses ENABLE ROW LEVEL SECURITY;
@@ -13,6 +17,8 @@ ALTER TABLE IF EXISTS security_logs ENABLE ROW LEVEL SECURITY;
 ALTER TABLE IF EXISTS blocked_ips ENABLE ROW LEVEL SECURITY;
 ALTER TABLE IF EXISTS login_attempts ENABLE ROW LEVEL SECURITY;
 ALTER TABLE IF EXISTS user_sessions ENABLE ROW LEVEL SECURITY;
+ALTER TABLE IF EXISTS teachers ENABLE ROW LEVEL SECURITY;
+ALTER TABLE IF EXISTS library_items ENABLE ROW LEVEL SECURITY;
 
 -- 2. Clear stale policies to ensure fresh state
 DO $$ 
@@ -33,6 +39,16 @@ CREATE POLICY "Courses manage by admin" ON courses FOR ALL USING (public.is_admi
 
 CREATE POLICY "Lessons viewable by everyone" ON lessons FOR SELECT USING (true);
 CREATE POLICY "Lessons manage by admin" ON lessons FOR ALL USING (public.is_admin());
+
+CREATE POLICY "Teachers viewable by everyone" ON teachers FOR SELECT USING (true);
+CREATE POLICY "Teachers manage by admin" ON teachers FOR ALL 
+USING (public.is_admin()) 
+WITH CHECK (public.is_admin());
+
+CREATE POLICY "Library items viewable by everyone" ON library_items FOR SELECT USING (true);
+CREATE POLICY "Library items manage by admin" ON library_items FOR ALL 
+USING (public.is_admin()) 
+WITH CHECK (public.is_admin());
 
 CREATE POLICY "Quizzes viewable by everyone" ON quizzes FOR SELECT USING (true);
 CREATE POLICY "Quizzes manage by admin" ON quizzes FOR ALL USING (public.is_admin());
@@ -63,8 +79,8 @@ CREATE POLICY "User sessions owner update" ON user_sessions
     FOR UPDATE USING (auth.uid() = user_id);
 
 -- 5. Security Sensitive Tables (Admin Only)
-CREATE POLICY "Security logs admin only" ON security_logs
-    FOR SELECT USING (public.is_admin());
+CREATE POLICY "Security logs manage by admin" ON security_logs
+    FOR ALL USING (public.is_admin());
 
 CREATE POLICY "Blocked IPs admin only" ON blocked_ips
     FOR ALL USING (public.is_admin());
