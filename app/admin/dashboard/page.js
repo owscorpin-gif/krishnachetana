@@ -860,7 +860,11 @@ function QuizzesSection({ courses }) {
     const [selectedLesson, setSelectedLesson] = useState("");
     const [lessons, setLessons] = useState([]);
     const [quiz, setQuiz] = useState({ questions: [], passing_score: 80 });
+    const [savedQuiz, setSavedQuiz] = useState(null); // tracks last-saved state
     const [loading, setLoading] = useState(false);
+    const [collapsedQs, setCollapsedQs] = useState({}); // tracks which questions are collapsed
+
+    const isDirty = JSON.stringify(quiz) !== JSON.stringify(savedQuiz);
 
     useEffect(() => {
         if (selectedCourse) {
@@ -871,8 +875,12 @@ function QuizzesSection({ courses }) {
     useEffect(() => {
         if (selectedLesson) {
             adminApi.getQuiz(selectedLesson).then(data => {
-                if (data) setQuiz(data);
-                else setQuiz({ lesson_id: selectedLesson, questions: [], passing_score: 80 });
+                const initial = data
+                    ? data
+                    : { lesson_id: selectedLesson, questions: [], passing_score: 80 };
+                setQuiz(initial);
+                setSavedQuiz(JSON.parse(JSON.stringify(initial)));
+                setCollapsedQs({});
             });
         }
     }, [selectedLesson]);
@@ -890,10 +898,29 @@ function QuizzesSection({ courses }) {
         setQuiz({ ...quiz, questions: newQs });
     };
 
+    const deleteQuestion = (qIdx) => {
+        if (!confirm(`Remove Question ${qIdx + 1}? This will be permanent after saving.`)) return;
+        const newQs = quiz.questions.filter((_, i) => i !== qIdx);
+        // Remap collapsed state
+        const newCollapsed = {};
+        Object.entries(collapsedQs).forEach(([k, v]) => {
+            const ki = parseInt(k);
+            if (ki < qIdx) newCollapsed[ki] = v;
+            else if (ki > qIdx) newCollapsed[ki - 1] = v;
+        });
+        setCollapsedQs(newCollapsed);
+        setQuiz({ ...quiz, questions: newQs });
+    };
+
+    const toggleCollapse = (qIdx) => {
+        setCollapsedQs(prev => ({ ...prev, [qIdx]: !prev[qIdx] }));
+    };
+
     const handleSave = async () => {
         setLoading(true);
         try {
             await adminApi.saveQuiz(quiz);
+            setSavedQuiz(JSON.parse(JSON.stringify(quiz)));
             alert("Quiz saved successfully!");
         } catch (err) { alert(err.message); } finally { setLoading(false); }
     };
@@ -923,62 +950,112 @@ function QuizzesSection({ courses }) {
 
             {selectedLesson && (
                 <div style={{ backgroundColor: 'var(--card-bg)', padding: '2.5rem', borderRadius: '24px', border: '1px solid var(--border)' }}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '2rem' }}>
-                        <h3 style={{ color: 'var(--maroon)' }}>Experience Check (Quiz)</h3>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
-                            <span>Passing Score %:</span>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '2rem', flexWrap: 'wrap', gap: '1rem' }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap' }}>
+                            <h3 style={{ color: 'var(--maroon)', margin: 0 }}>Experience Check (Quiz)</h3>
+                            <span style={{ fontSize: '0.78rem', padding: '3px 10px', borderRadius: '20px', fontWeight: '700', backgroundColor: 'rgba(139,90,43,0.1)', color: 'var(--saffron)' }}>
+                                {quiz.questions.length} {quiz.questions.length === 1 ? 'Question' : 'Questions'}
+                            </span>
+                            {isDirty && (
+                                <span style={{ fontSize: '0.75rem', padding: '3px 10px', borderRadius: '20px', fontWeight: '700', backgroundColor: 'rgba(245,158,11,0.12)', color: '#f59e0b' }}>
+                                    ● Unsaved Changes
+                                </span>
+                            )}
+                        </div>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+                            <span style={{ fontSize: '0.88rem', opacity: 0.65 }}>Passing Score %:</span>
                             <input type="number" value={quiz.passing_score} onChange={e => setQuiz({ ...quiz, passing_score: e.target.value })} style={{ ...inputStyle, width: '80px' }} />
                         </div>
                     </div>
 
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: '2rem' }}>
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+                        {/* Empty state */}
+                        {quiz.questions.length === 0 && (
+                            <div style={{ textAlign: 'center', padding: '3rem', opacity: 0.42, border: '2px dashed var(--border)', borderRadius: '16px' }}>
+                                <div style={{ fontSize: '2.5rem', marginBottom: '0.8rem' }}>🧘</div>
+                                <p style={{ fontWeight: '600', marginBottom: '0.3rem' }}>No questions yet</p>
+                                <p style={{ fontSize: '0.84rem' }}>Click &quot;+ Add Question&quot; below to begin crafting this wisdom check.</p>
+                            </div>
+                        )}
+
                         {quiz.questions.map((q, qIdx) => (
-                            <div key={qIdx} style={{ padding: '1.5rem', border: '1px solid var(--border)', borderRadius: '16px', backgroundColor: 'var(--background)' }}>
-                                <div style={{ display: 'flex', gap: '1rem', marginBottom: '1rem' }}>
-                                    <span style={{ fontWeight: '800', opacity: 0.4 }}>Q{qIdx + 1}</span>
-                                    <input
-                                        placeholder="Question text?"
-                                        value={q.question}
-                                        onChange={e => updateQuestion(qIdx, { question: e.target.value })}
-                                        style={{ ...inputStyle, border: 'none', borderBottom: '1px solid var(--border)', borderRadius: 0, paddingLeft: 0 }}
-                                    />
+                            <div key={qIdx} style={{ border: '1px solid var(--border)', borderRadius: '16px', backgroundColor: 'var(--background)', overflow: 'hidden' }}>
+                                {/* Clickable header row */}
+                                <div
+                                    style={{ display: 'flex', alignItems: 'center', gap: '0.7rem', padding: '0.85rem 1.1rem', borderBottom: collapsedQs[qIdx] ? 'none' : '1px solid var(--border)', backgroundColor: 'rgba(0,0,0,0.025)', cursor: 'pointer', userSelect: 'none' }}
+                                    onClick={() => toggleCollapse(qIdx)}
+                                >
+                                    <span style={{ minWidth: '30px', height: '30px', borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', backgroundColor: 'var(--maroon)', color: 'white', fontWeight: '800', fontSize: '0.73rem', flexShrink: 0 }}>Q{qIdx + 1}</span>
+                                    <span style={{ flex: 1, fontWeight: '600', fontSize: '0.91rem', opacity: q.question ? 1 : 0.38, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                                        {q.question || 'Tap to write question...'}
+                                    </span>
+                                    {q.options[q.correct_index] && (
+                                        <span style={{ fontSize: '0.71rem', padding: '2px 8px', borderRadius: '10px', backgroundColor: 'rgba(16,185,129,0.1)', color: '#10b981', whiteSpace: 'nowrap', flexShrink: 0 }}>
+                                            ✓ {q.options[q.correct_index].slice(0, 20)}{q.options[q.correct_index].length > 20 ? '…' : ''}
+                                        </span>
+                                    )}
+                                    <span style={{ fontSize: '1rem', opacity: 0.33, flexShrink: 0, display: 'inline-block', transform: collapsedQs[qIdx] ? 'rotate(-90deg)' : 'rotate(0deg)', transition: 'transform 0.18s ease' }}>▾</span>
+                                    <button
+                                        onClick={e => { e.stopPropagation(); deleteQuestion(qIdx); }}
+                                        title={`Delete Question ${qIdx + 1}`}
+                                        style={{ background: 'rgba(239,68,68,0.08)', border: '1px solid rgba(239,68,68,0.22)', borderRadius: '8px', padding: '4px 9px', cursor: 'pointer', color: '#ef4444', fontSize: '0.77rem', fontWeight: '700', flexShrink: 0 }}
+                                        onMouseOver={e => e.currentTarget.style.backgroundColor = 'rgba(239,68,68,0.18)'}
+                                        onMouseOut={e => e.currentTarget.style.backgroundColor = 'rgba(239,68,68,0.08)'}
+                                    >🗑 Delete</button>
                                 </div>
-                                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem', marginLeft: '2.5rem' }}>
-                                    {q.options.map((opt, oIdx) => (
-                                        <div key={oIdx} style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                                            <input
-                                                type="radio"
-                                                name={`q-${qIdx}`}
-                                                checked={q.correct_index === oIdx}
-                                                onChange={() => updateQuestion(qIdx, { correct_index: oIdx })}
-                                            />
-                                            <input
-                                                placeholder={`Option ${oIdx + 1}`}
-                                                value={opt}
-                                                onChange={e => {
-                                                    const newOpts = [...q.options];
-                                                    newOpts[oIdx] = e.target.value;
-                                                    updateQuestion(qIdx, { options: newOpts });
-                                                }}
-                                                style={{ ...inputStyle, fontSize: '0.85rem' }}
-                                            />
+
+                                {/* Collapsible body */}
+                                {!collapsedQs[qIdx] && (
+                                    <div style={{ padding: '1.3rem 1.1rem', display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+                                        <input
+                                            placeholder="Question text?"
+                                            value={q.question}
+                                            onChange={e => updateQuestion(qIdx, { question: e.target.value })}
+                                            style={{ ...inputStyle, fontWeight: '600' }}
+                                        />
+                                        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.65rem' }}>
+                                            {q.options.map((opt, oIdx) => (
+                                                <div key={oIdx} style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '7px 11px', borderRadius: '10px', border: `1px solid ${q.correct_index === oIdx ? '#10b981' : 'var(--border)'}`, backgroundColor: q.correct_index === oIdx ? 'rgba(16,185,129,0.06)' : 'transparent', transition: 'border-color 0.15s, background 0.15s' }}>
+                                                    <input
+                                                        type="radio"
+                                                        name={`q-${qIdx}-correct`}
+                                                        checked={q.correct_index === oIdx}
+                                                        onChange={() => updateQuestion(qIdx, { correct_index: oIdx })}
+                                                        title="Mark as correct answer"
+                                                        style={{ accentColor: '#10b981', cursor: 'pointer', flexShrink: 0 }}
+                                                    />
+                                                    <span style={{ fontSize: '0.72rem', fontWeight: '800', opacity: 0.42, minWidth: '14px' }}>{String.fromCharCode(65 + oIdx)}</span>
+                                                    <input
+                                                        placeholder={`Option ${oIdx + 1}`}
+                                                        value={opt}
+                                                        onChange={e => {
+                                                            const newOpts = [...q.options];
+                                                            newOpts[oIdx] = e.target.value;
+                                                            updateQuestion(qIdx, { options: newOpts });
+                                                        }}
+                                                        style={{ ...inputStyle, fontSize: '0.85rem', border: 'none', padding: '2px 0', background: 'transparent', flex: 1 }}
+                                                    />
+                                                </div>
+                                            ))}
                                         </div>
-                                    ))}
-                                </div>
-                                <div style={{ marginTop: '1rem', marginLeft: '2.5rem' }}>
-                                    <input
-                                        placeholder="Explanation for correct answer..."
-                                        value={q.explanation}
-                                        onChange={e => updateQuestion(qIdx, { explanation: e.target.value })}
-                                        style={{ ...inputStyle, fontSize: '0.85rem', opacity: 0.7 }}
-                                    />
-                                </div>
+                                        <input
+                                            placeholder="Explanation for correct answer (shown to student after quiz)..."
+                                            value={q.explanation}
+                                            onChange={e => updateQuestion(qIdx, { explanation: e.target.value })}
+                                            style={{ ...inputStyle, fontSize: '0.83rem', fontStyle: 'italic', opacity: 0.72 }}
+                                        />
+                                    </div>
+                                )}
                             </div>
                         ))}
 
-                        <div style={{ display: 'flex', gap: '1rem', marginTop: '1rem' }}>
+                        {/* Action bar */}
+                        <div style={{ display: 'flex', gap: '1rem', marginTop: '0.5rem', alignItems: 'center', flexWrap: 'wrap' }}>
                             <Button variant="outline" onClick={addQuestion}>+ Add Question</Button>
-                            <Button onClick={handleSave} disabled={loading}>{loading ? "Saving..." : "Save Wisdom Check"}</Button>
+                            <Button onClick={handleSave} disabled={loading} style={{ minWidth: '155px' }}>
+                                {loading ? 'Saving...' : isDirty ? '💾 Save Quiz' : '✓ Saved'}
+                            </Button>
+                            {isDirty && <span style={{ fontSize: '0.78rem', opacity: 0.52 }}>Unsaved changes — click Save Quiz to persist.</span>}
                         </div>
                     </div>
                 </div>
@@ -1295,7 +1372,24 @@ function RitualsSection({ data, refresh, isSuperAdmin }) {
                                         </td>
                                     )}
                                     <td>
-                                        <div style={{ display: 'flex', gap: '0.5rem' }}>
+                                        <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center', flexWrap: 'wrap' }}>
+                                            {/* WhatsApp Contact Button */}
+                                            <a
+                                                href={`https://wa.me/${(booking.whatsapp || booking.mobile || '').replace(/[^0-9]/g, '')}`}
+                                                target="_blank"
+                                                rel="noopener noreferrer"
+                                                title={`Contact on WhatsApp: ${booking.whatsapp || booking.mobile}`}
+                                                style={{
+                                                    display: 'inline-flex', alignItems: 'center', gap: '4px',
+                                                    backgroundColor: '#25D366', color: 'white',
+                                                    padding: '4px 10px', borderRadius: '6px',
+                                                    fontSize: '0.75rem', fontWeight: '700',
+                                                    textDecoration: 'none', whiteSpace: 'nowrap'
+                                                }}
+                                            >
+                                                <svg width="12" height="12" viewBox="0 0 32 32" fill="white"><path d="M16 0C7.163 0 0 7.163 0 16c0 2.82.737 5.47 2.027 7.773L0 32l8.437-2.012A15.934 15.934 0 0 0 16 32c8.837 0 16-7.163 16-16S24.837 0 16 0Zm0 29.333a13.28 13.28 0 0 1-6.773-1.853l-.485-.29-5.008 1.194 1.265-4.876-.316-.5A13.267 13.267 0 0 1 2.667 16C2.667 8.637 8.637 2.667 16 2.667S29.333 8.637 29.333 16 23.363 29.333 16 29.333Zm7.273-9.864c-.4-.2-2.364-1.166-2.73-1.3-.366-.133-.633-.2-.9.2-.266.4-1.033 1.3-1.266 1.566-.234.267-.467.3-.867.1-.4-.2-1.688-.622-3.215-1.983-1.188-1.06-1.99-2.37-2.223-2.77-.232-.4-.025-.617.175-.816.18-.18.4-.466.6-.7.2-.233.266-.4.4-.666.133-.267.066-.5-.033-.7-.1-.2-.9-2.168-1.233-2.967-.324-.78-.654-.674-.9-.686l-.766-.013c-.267 0-.7.1-1.067.5-.367.4-1.4 1.367-1.4 3.334s1.433 3.867 1.633 4.133c.2.267 2.82 4.305 6.833 6.034 4.013 1.73 4.013 1.153 4.747 1.083.733-.067 2.364-.967 2.697-1.9.333-.933.333-1.733.233-1.9-.1-.167-.366-.267-.766-.467Z"/></svg>
+                                                WA
+                                            </a>
                                             <button 
                                                 onClick={() => handleUpdateStatus(booking.id, 'confirmed')} 
                                                 style={{ ...deleteBtnStyle, backgroundColor: '#10b981', color: 'white', border: 'none', padding: '4px 8px' }}

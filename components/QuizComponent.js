@@ -21,7 +21,7 @@ export default function QuizComponent({ quiz, onPass, onFail }) {
     const handleSubmit = () => {
         if (selectedOption === null) return;
 
-        const isCorrect = selectedOption === currentQuestion.correctIndex;
+        const isCorrect = selectedOption === currentQuestion.correct_index;
         if (isCorrect) {
             setScore(score + 1);
         }
@@ -34,9 +34,9 @@ export default function QuizComponent({ quiz, onPass, onFail }) {
             setSelectedOption(null);
             setIsSubmitted(false);
         } else {
-            const finalPercentage = Math.round(((score + (selectedOption === currentQuestion.correctIndex ? 1 : 0)) / totalQuestions) * 100);
+            const finalPercentage = Math.round(((score + (selectedOption === currentQuestion.correct_index ? 1 : 0)) / totalQuestions) * 100);
             setQuizCompleted(true);
-            if (finalPercentage >= quiz.passingScore) {
+            if (finalPercentage >= quiz.passing_score) {
                 onPass(finalPercentage);
             } else {
                 onFail(finalPercentage);
@@ -54,7 +54,7 @@ export default function QuizComponent({ quiz, onPass, onFail }) {
 
     if (quizCompleted) {
         const finalPercentage = Math.round((score / totalQuestions) * 100);
-        const passed = finalPercentage >= quiz.passingScore;
+        const passed = finalPercentage >= quiz.passing_score;
 
         return (
             <div style={{ textAlign: 'center', padding: '2rem' }}>
@@ -62,7 +62,7 @@ export default function QuizComponent({ quiz, onPass, onFail }) {
                     {passed ? "🎉 Quiz Passed!" : "⚠️ Quiz Not Passed"}
                 </h3>
                 <p style={{ fontSize: '1.2rem', marginBottom: '2rem' }}>
-                    Your Score: <strong>{finalPercentage}%</strong> (Passing Score: {quiz.passingScore}%)
+                    Your Score: <strong>{finalPercentage}%</strong> (Passing Score: {quiz.passing_score}%)
                 </p>
                 {passed ? (
                     <p style={{ color: '#1E8E3E', fontWeight: '700' }}>Excellent! You&apos;ve unlocked the next lesson.</p>
@@ -80,7 +80,7 @@ export default function QuizComponent({ quiz, onPass, onFail }) {
         <div style={{ padding: '1rem' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '2rem', fontSize: '0.9rem', opacity: 0.6 }}>
                 <span>Question {currentQuestionIndex + 1} of {totalQuestions}</span>
-                <span>Passing Score: {quiz.passingScore}%</span>
+                <span>Passing Score: {quiz.passing_score}%</span>
             </div>
 
             <h3 style={{ fontSize: '1.4rem', marginBottom: '2rem', lineHeight: '1.4' }}>
@@ -97,7 +97,7 @@ export default function QuizComponent({ quiz, onPass, onFail }) {
                     }
 
                     if (isSubmitted) {
-                        if (index === currentQuestion.correctIndex) {
+                        if (index === currentQuestion.correct_index) {
                             bgColor = '#E6F4EA';
                             borderColor = '#1E8E3E';
                         } else if (selectedOption === index) {
@@ -147,12 +147,12 @@ export default function QuizComponent({ quiz, onPass, onFail }) {
                 <div style={{
                     padding: '1.5rem',
                     borderRadius: '12px',
-                    backgroundColor: selectedOption === currentQuestion.correctIndex ? '#E6F4EA' : '#FCE8E6',
+                    backgroundColor: selectedOption === currentQuestion.correct_index ? '#E6F4EA' : '#FCE8E6',
                     marginBottom: '2rem',
                     fontSize: '0.95rem',
                     lineHeight: '1.6'
                 }}>
-                    <strong>{selectedOption === currentQuestion.correctIndex ? "Correct!" : "Incorrect."}</strong> {currentQuestion.explanation}
+                    <strong>{selectedOption === currentQuestion.correct_index ? "Correct!" : "Incorrect."}</strong> {currentQuestion.explanation}
                 </div>
             )}
 
