@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { Button } from "@/components/Button";
 import SectionHeading from "@/components/SectionHeading";
 import { adminApi } from "@/lib/adminApi";
+import { assignBookingAdminAction, updateBookingStatusAction } from "@/app/ritual_actions";
 import { motion, AnimatePresence } from "framer-motion";
 
 export default function SuperAdminDashboard() {
@@ -15,6 +16,7 @@ export default function SuperAdminDashboard() {
     // Lifted State
     const [admins, setAdmins] = useState([]);
     const [students, setStudents] = useState([]);
+    const [bookings, setBookings] = useState([]);
     const [isLoading, setIsLoading] = useState(true);
 
     const loadAdmins = useCallback(async () => {
@@ -37,11 +39,20 @@ export default function SuperAdminDashboard() {
         }
     }, []);
 
+    const loadBookings = useCallback(async () => {
+        try {
+            const data = await adminApi.getBookings();
+            setBookings(data);
+        } catch (err) {
+            console.error("Error loading bookings:", err.message || err);
+        }
+    }, []);
+
     const refreshAllData = useCallback(async () => {
         setIsLoading(true);
-        await Promise.all([loadAdmins(), loadStudents()]);
+        await Promise.all([loadAdmins(), loadStudents(), loadBookings()]);
         setIsLoading(false);
-    }, [loadAdmins, loadStudents]);
+    }, [loadAdmins, loadStudents, loadBookings]);
 
     useEffect(() => {
         if (!authLoading && !isSuperAdmin) {
@@ -86,6 +97,14 @@ export default function SuperAdminDashboard() {
                         students={students} 
                         refresh={refreshAllData} 
                         isLoading={isLoading} 
+                    />
+
+                    {/* ROW 3: Booking Queue */}
+                    <BookingQueueSection
+                        bookings={bookings}
+                        admins={admins}
+                        refresh={refreshAllData}
+                        isLoading={isLoading}
                     />
                 </div>
             </div>
@@ -465,3 +484,158 @@ const inputStyle = {
     outline: 'none',
     width: '100%'
 };
+
+function BookingQueueSection({ bookings, admins, refresh, isLoading }) {
+    const [updatingId, setUpdatingId] = useState(null);
+
+    const handleUpdateStatus = async (bookingId, status) => {
+        setUpdatingId(bookingId);
+        try {
+            await updateBookingStatusAction(bookingId, status);
+            await refresh();
+        } catch (err) {
+            alert("Status update failed: " + err.message);
+        } finally {
+            setUpdatingId(null);
+        }
+    };
+
+    const handleAssignAdmin = async (bookingId, adminId) => {
+        try {
+            await assignBookingAdminAction(bookingId, adminId);
+            await refresh();
+        } catch (err) {
+            alert("Assignment failed: " + err.message);
+        }
+    };
+
+    const pendingCount = bookings.filter(b => b.status === 'pending').length;
+
+    const statusColor = {
+        pending: { bg: 'rgba(245,158,11,0.12)', text: '#f59e0b' },
+        confirmed: { bg: 'rgba(16,185,129,0.12)', text: '#10b981' },
+        completed: { bg: 'rgba(99,102,241,0.12)', text: '#6366f1' },
+        cancelled: { bg: 'rgba(239,68,68,0.12)', text: '#ef4444' },
+    };
+
+    return (
+        <section style={{ marginTop: '2rem' }}>
+            <SectionHeading
+                title="Ritual Booking Queue"
+                subtitle={`${pendingCount} pending booking${pendingCount !== 1 ? 's' : ''} awaiting action`}
+            />
+
+            {isLoading ? (
+                <p style={{ opacity: 0.6, textAlign: 'center', padding: '3rem' }}>Loading Bookings...</p>
+            ) : bookings.length === 0 ? (
+                <div style={{ textAlign: 'center', padding: '4rem', backgroundColor: 'var(--card-bg)', borderRadius: '20px', border: '1px solid var(--border)' }}>
+                    <div style={{ fontSize: '3rem', marginBottom: '1rem' }}>🙏</div>
+                    <p style={{ opacity: 0.6 }}>No ritual bookings yet. They will appear here once devotees submit requests.</p>
+                </div>
+            ) : (
+                <div style={{ overflowX: 'auto', backgroundColor: 'var(--card-bg)', borderRadius: '20px', border: '1px solid var(--border)' }}>
+                    <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left' }}>
+                        <thead>
+                            <tr style={{ backgroundColor: 'rgba(0,0,0,0.02)', fontSize: '0.78rem', textTransform: 'uppercase', letterSpacing: '0.05rem', opacity: 0.6, borderBottom: '1px solid var(--border)' }}>
+                                <th style={{ padding: '1rem 1.2rem' }}>Date</th>
+                                <th style={{ padding: '1rem 1.2rem' }}>Ritual</th>
+                                <th style={{ padding: '1rem 1.2rem' }}>Devotee Details</th>
+                                <th style={{ padding: '1rem 1.2rem' }}>Status</th>
+                                <th style={{ padding: '1rem 1.2rem' }}>Assign Admin</th>
+                                <th style={{ padding: '1rem 1.2rem' }}>Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {bookings.map(booking => {
+                                const sc = statusColor[booking.status] || statusColor.pending;
+                                const contactNumber = (booking.whatsapp || booking.mobile || '').replace(/[^0-9]/g, '');
+                                return (
+                                    <tr key={booking.id} style={{ borderBottom: '1px solid var(--border)', transition: 'background 0.2s' }}>
+                                        <td style={{ padding: '1rem 1.2rem', fontSize: '0.85rem', whiteSpace: 'nowrap' }}>
+                                            {new Date(booking.created_at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}
+                                        </td>
+                                        <td style={{ padding: '1rem 1.2rem', fontWeight: '700', color: 'var(--maroon)' }}>
+                                            {booking.rituals?.title || '—'}
+                                        </td>
+                                        <td style={{ padding: '1rem 1.2rem' }}>
+                                            <div style={{ fontWeight: '600', marginBottom: '2px' }}>{booking.user_name}</div>
+                                            <div style={{ fontSize: '0.8rem', opacity: 0.65 }}>📞 {booking.mobile}</div>
+                                            {booking.whatsapp && (
+                                                <div style={{ fontSize: '0.8rem', color: '#25D366' }}>💬 {booking.whatsapp}</div>
+                                            )}
+                                        </td>
+                                        <td style={{ padding: '1rem 1.2rem' }}>
+                                            <span style={{
+                                                padding: '4px 10px', borderRadius: '20px',
+                                                fontSize: '11px', fontWeight: '800', textTransform: 'uppercase',
+                                                backgroundColor: sc.bg, color: sc.text
+                                            }}>
+                                                {booking.status}
+                                            </span>
+                                            {booking.assigned_admin?.full_name && (
+                                                <div style={{ fontSize: '11px', marginTop: '4px', opacity: 0.7, color: 'var(--maroon)' }}>
+                                                    👤 {booking.assigned_admin.full_name}
+                                                </div>
+                                            )}
+                                        </td>
+                                        <td style={{ padding: '1rem 1.2rem' }}>
+                                            <select
+                                                style={{ ...inputStyle, padding: '6px 10px', fontSize: '0.82rem' }}
+                                                value={booking.assigned_admin_id || ''}
+                                                onChange={e => handleAssignAdmin(booking.id, e.target.value)}
+                                            >
+                                                <option value="">Assign Advisor...</option>
+                                                {admins.map(a => (
+                                                    <option key={a.id} value={a.id}>{a.full_name}</option>
+                                                ))}
+                                            </select>
+                                        </td>
+                                        <td style={{ padding: '1rem 1.2rem' }}>
+                                            <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', alignItems: 'center' }}>
+                                                {/* WhatsApp Contact */}
+                                                <a
+                                                    href={`https://wa.me/${contactNumber}`}
+                                                    target="_blank"
+                                                    rel="noopener noreferrer"
+                                                    title={`Contact on WhatsApp`}
+                                                    style={{
+                                                        display: 'inline-flex', alignItems: 'center', gap: '4px',
+                                                        backgroundColor: '#25D366', color: 'white',
+                                                        padding: '5px 12px', borderRadius: '8px',
+                                                        fontSize: '0.78rem', fontWeight: '700',
+                                                        textDecoration: 'none', whiteSpace: 'nowrap'
+                                                    }}
+                                                >
+                                                    <svg width="13" height="13" viewBox="0 0 32 32" fill="white"><path d="M16 0C7.163 0 0 7.163 0 16c0 2.82.737 5.47 2.027 7.773L0 32l8.437-2.012A15.934 15.934 0 0 0 16 32c8.837 0 16-7.163 16-16S24.837 0 16 0Zm0 29.333a13.28 13.28 0 0 1-6.773-1.853l-.485-.29-5.008 1.194 1.265-4.876-.316-.5A13.267 13.267 0 0 1 2.667 16C2.667 8.637 8.637 2.667 16 2.667S29.333 8.637 29.333 16 23.363 29.333 16 29.333Zm7.273-9.864c-.4-.2-2.364-1.166-2.73-1.3-.366-.133-.633-.2-.9.2-.266.4-1.033 1.3-1.266 1.566-.234.267-.467.3-.867.1-.4-.2-1.688-.622-3.215-1.983-1.188-1.06-1.99-2.37-2.223-2.77-.232-.4-.025-.617.175-.816.18-.18.4-.466.6-.7.2-.233.266-.4.4-.666.133-.267.066-.5-.033-.7-.1-.2-.9-2.168-1.233-2.967-.324-.78-.654-.674-.9-.686l-.766-.013c-.267 0-.7.1-1.067.5-.367.4-1.4 1.367-1.4 3.334s1.433 3.867 1.633 4.133c.2.267 2.82 4.305 6.833 6.034 4.013 1.73 4.013 1.153 4.747 1.083.733-.067 2.364-.967 2.697-1.9.333-.933.333-1.733.233-1.9-.1-.167-.366-.267-.766-.467Z"/></svg>
+                                                    WhatsApp
+                                                </a>
+                                                {booking.status === 'pending' && (
+                                                    <button
+                                                        onClick={() => handleUpdateStatus(booking.id, 'confirmed')}
+                                                        disabled={updatingId === booking.id}
+                                                        style={{ backgroundColor: '#10b981', color: 'white', border: 'none', padding: '5px 12px', borderRadius: '8px', cursor: 'pointer', fontWeight: '700', fontSize: '0.78rem' }}
+                                                    >
+                                                        {updatingId === booking.id ? '...' : 'Confirm'}
+                                                    </button>
+                                                )}
+                                                {booking.status === 'confirmed' && (
+                                                    <button
+                                                        onClick={() => handleUpdateStatus(booking.id, 'completed')}
+                                                        disabled={updatingId === booking.id}
+                                                        style={{ backgroundColor: 'var(--maroon)', color: 'white', border: 'none', padding: '5px 12px', borderRadius: '8px', cursor: 'pointer', fontWeight: '700', fontSize: '0.78rem' }}
+                                                    >
+                                                        {updatingId === booking.id ? '...' : 'Complete'}
+                                                    </button>
+                                                )}
+                                            </div>
+                                        </td>
+                                    </tr>
+                                );
+                            })}
+                        </tbody>
+                    </table>
+                </div>
+            )}
+        </section>
+    );
+}
