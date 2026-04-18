@@ -3,7 +3,7 @@
 // ✅ ADMIN WhatsApp Number — Update this to your business WhatsApp number (with country code, no + or spaces)
 const ADMIN_WHATSAPP_NUMBER = "919876543210";
 
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, useCallback } from "react";
 import SectionHeading from "@/components/SectionHeading";
 import { Button } from "@/components/Button";
 import { motion, AnimatePresence } from "framer-motion";
@@ -19,6 +19,15 @@ export default function ServicesPage() {
     const [iframeLoading, setIframeLoading] = useState(false);
     const playerRef = useRef(null);
     const [bookingDetails, setBookingDetails] = useState(null); // Stores submitted data for WhatsApp message
+
+    // Responsive: detect mobile width
+    const [isMobile, setIsMobile] = useState(false);
+    useEffect(() => {
+        const check = () => setIsMobile(window.innerWidth <= 640);
+        check();
+        window.addEventListener('resize', check);
+        return () => window.removeEventListener('resize', check);
+    }, []);
 
     // Load YouTube IFrame API
     useEffect(() => {
@@ -236,14 +245,35 @@ export default function ServicesPage() {
                             animate={{ scale: 1, opacity: 1, y: 0 }}
                             exit={{ scale: 0.9, opacity: 0, y: 20 }}
                             style={{
-                                width: '100%', maxWidth: '800px', backgroundColor: 'var(--card-bg)', borderRadius: '32px',
-                                overflow: 'hidden', position: 'relative', border: '1px solid var(--border)',
-                                boxShadow: '0 20px 50px rgba(0,0,0,0.3)', display: 'grid', gridTemplateColumns: '1fr 1fr'
+                                width: '100%',
+                                maxWidth: isMobile ? '100%' : '900px',
+                                backgroundColor: 'var(--card-bg)',
+                                borderRadius: isMobile ? '20px' : '32px',
+                                overflow: 'hidden',
+                                position: 'relative',
+                                border: '1px solid var(--border)',
+                                boxShadow: '0 20px 50px rgba(0,0,0,0.3)',
+                                display: isMobile ? 'flex' : 'grid',
+                                flexDirection: isMobile ? 'column' : 'row',
+                                gridTemplateColumns: isMobile ? '1fr' : '1fr 1fr',
+                                maxHeight: isMobile ? '92vh' : '85vh',
+                                overflowY: 'auto',
+                                WebkitOverflowScrolling: 'touch'
                             }}
-                            className="modal-responsive"
                         >
-                            {/* Left: Video */}
-                            <div style={{ backgroundColor: '#000', display: 'flex', flexDirection: 'column', position: 'relative', height: '100%', minHeight: '400px', overflow: 'hidden' }}>
+                            {/* Top (mobile) / Left (desktop): Video */}
+                            <div style={{
+                                backgroundColor: '#000',
+                                display: 'flex',
+                                flexDirection: 'column',
+                                position: 'relative',
+                                overflow: 'hidden',
+                                // On mobile: 16:9 aspect ratio box. On desktop: fill full height.
+                                ...(isMobile
+                                    ? { width: '100%', aspectRatio: '16 / 9', height: 'auto', flexShrink: 0, borderBottom: '1px solid var(--border)' }
+                                    : { minHeight: '420px' }
+                                )
+                            }}>
                                 {selectedRitual ? (
                                     <>
                                         {iframeLoading && (
@@ -256,7 +286,13 @@ export default function ServicesPage() {
                                             id="ritual-player"
                                             key={selectedRitual}
                                             src={getEmbedUrl(rituals.find(r => r.id === selectedRitual)?.video_url)}
-                                            style={{ width: '100%', height: '100%', border: 'none', position: 'absolute', inset: 0 }}
+                                            style={{
+                                                width: '100%',
+                                                height: '100%',
+                                                border: 'none',
+                                                position: 'absolute',
+                                                top: 0, left: 0, right: 0, bottom: 0
+                                            }}
                                             allow="autoplay; fullscreen; picture-in-picture; encrypted-media; gyroscope; accelerometer"
                                             allowFullScreen
                                         />
@@ -280,8 +316,11 @@ export default function ServicesPage() {
                                 )}
                             </div>
 
-                            {/* Right: Form */}
-                            <div style={{ padding: '3rem 2.5rem' }}>
+                            {/* Bottom (mobile) / Right (desktop): Form */}
+                            <div style={{ 
+                                padding: isMobile ? '2rem 1.5rem 3rem 1.5rem' : '3rem 2.5rem',
+                                flexGrow: 1
+                            }}>
                                 {isSuccess && bookingDetails ? (
                                     <div style={{ textAlign: 'center', height: '100%', display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: '1.2rem' }}>
                                         <div style={{ fontSize: '3.5rem' }}>🙏</div>
@@ -346,7 +385,7 @@ export default function ServicesPage() {
                                             <select 
                                                 name="ritualId" 
                                                 required 
-                                                style={inputStyle}
+                                                style={selectStyle}
                                                 value={selectedRitual}
                                                 onChange={handleRitualChange}
                                             >
@@ -378,13 +417,6 @@ export default function ServicesPage() {
                 @keyframes spin {
                     to { transform: rotate(360deg); }
                 }
-                @media (max-width: 768px) {
-                    .modal-responsive {
-                        grid-template-columns: 1fr !important;
-                        max-height: 90vh;
-                        overflow-y: auto !important;
-                    }
-                }
             `}</style>
         </main>
     );
@@ -392,10 +424,25 @@ export default function ServicesPage() {
 
 const inputStyle = {
     width: '100%',
-    padding: '12px 16px',
+    padding: '16px 20px',
     borderRadius: '12px',
     border: '1px solid var(--border)',
     backgroundColor: 'var(--background)',
     color: 'var(--foreground)',
-    fontSize: '0.95rem'
+    fontSize: '1rem',
+    boxSizing: 'border-box',
+    outline: 'none',
+    display: 'block',
+    lineHeight: '1.2'
+};
+
+const selectStyle = {
+    ...inputStyle,
+    appearance: 'none',
+    backgroundImage: `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 24 24' stroke='rgba(0,0,0,0.5)'%3E%3Cpath stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='M19 9l-7 7-7-7'%3E%3C/path%3E%3C/svg%3E")`,
+    backgroundRepeat: 'no-repeat',
+    backgroundPosition: 'right 20px center',
+    backgroundSize: '18px',
+    paddingRight: '50px',
+    paddingLeft: '20px' // Explicitly set to match input
 };
