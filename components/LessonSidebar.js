@@ -3,6 +3,50 @@
 import Link from "next/link";
 import { useParams } from "next/navigation";
 
+const SidebarItem = ({ lesson, index, locked, current, slug, getStatusIcon }) => {
+    if (locked) {
+        return (
+            <div style={{
+                padding: '1rem 1.5rem',
+                display: 'flex',
+                alignItems: 'center',
+                gap: '0.75rem',
+                cursor: 'not-allowed',
+                opacity: 0.5
+            }}>
+                <span>{getStatusIcon(lesson, index)}</span>
+                <div style={{ flex: 1 }}>
+                    <div style={{ fontSize: '0.9rem', fontWeight: '600' }}>{lesson.title}</div>
+                    <div style={{ fontSize: '0.75rem', opacity: 0.6 }}>{lesson.duration}</div>
+                </div>
+            </div>
+        );
+    }
+
+    return (
+        <Link
+            href={`/courses/${slug}/${lesson.id}${lesson.token ? `?token=${lesson.token}` : ''}`}
+            style={{
+                padding: '1rem 1.5rem',
+                display: 'flex',
+                alignItems: 'center',
+                gap: '0.75rem',
+                backgroundColor: current ? 'var(--ivory)' : 'transparent',
+                borderLeft: `3px solid ${current ? 'var(--saffron)' : 'transparent'}`,
+                transition: 'all 0.2s ease',
+                textDecoration: 'none',
+                color: 'inherit'
+            }}
+        >
+            <span>{getStatusIcon(lesson, index)}</span>
+            <div style={{ flex: 1 }}>
+                <div style={{ fontSize: '0.9rem', fontWeight: current ? '700' : '600' }}>{lesson.title}</div>
+                <div style={{ fontSize: '0.75rem', opacity: 0.6 }}>{lesson.duration}</div>
+            </div>
+        </Link>
+    );
+};
+
 export default function LessonSidebar({ course, lessons, progress = {} }) {
     const { slug, lessonId } = useParams();
 
@@ -58,52 +102,74 @@ export default function LessonSidebar({ course, lessons, progress = {} }) {
                 <div style={{ fontSize: '0.8rem', opacity: 0.6 }}>Progress: {Object.values(progress).filter(p => p.isCompleted).length} / {lessons.length}</div>
             </div>
 
-            <div style={{ display: 'flex', flexDirection: 'column' }}>
-                {lessons.map((lesson, index) => {
-                    const locked = isLocked(lesson, index);
-                    const current = lesson.id === lessonId;
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem', padding: '1rem 0' }}>
+                {course.books && course.books.length > 0 ? (
+                    course.books.map((book) => {
+                        const bookLessons = lessons.filter(l => l.book_id === book.id);
+                        if (bookLessons.length === 0) return null;
 
-                    return (
-                        <div key={lesson.id} style={{ opacity: locked ? 0.5 : 1 }}>
-                            {locked ? (
-                                <div style={{
-                                    padding: '1rem 1.5rem',
-                                    display: 'flex',
-                                    alignItems: 'center',
-                                    gap: '0.75rem',
-                                    cursor: 'not-allowed'
+                        return (
+                            <div key={book.id}>
+                                <div style={{ 
+                                    padding: '0 1.5rem 0.5rem', 
+                                    fontSize: '0.75rem', 
+                                    fontWeight: '800', 
+                                    textTransform: 'uppercase', 
+                                    color: 'var(--maroon)',
+                                    letterSpacing: '0.05em',
+                                    opacity: 0.8
                                 }}>
-                                    <span>{getStatusIcon(lesson, index)}</span>
-                                    <div style={{ flex: 1 }}>
-                                        <div style={{ fontSize: '0.9rem', fontWeight: '600' }}>{lesson.title}</div>
-                                        <div style={{ fontSize: '0.75rem', opacity: 0.6 }}>{lesson.duration}</div>
-                                    </div>
+                                    📖 {book.title}
                                 </div>
-                            ) : (
-                                <Link
-                                    href={`/courses/${slug}/${lesson.id}${lesson.token ? `?token=${lesson.token}` : ''}`}
-                                    style={{
-                                        padding: '1rem 1.5rem',
-                                        display: 'flex',
-                                        alignItems: 'center',
-                                        gap: '0.75rem',
-                                        backgroundColor: current ? 'var(--ivory)' : 'transparent',
-                                        borderLeft: `3px solid ${current ? 'var(--saffron)' : 'transparent'}`,
-                                        transition: 'all 0.2s ease',
-                                        textDecoration: 'none',
-                                        color: 'inherit'
-                                    }}
-                                >
-                                    <span>{getStatusIcon(lesson, index)}</span>
-                                    <div style={{ flex: 1 }}>
-                                        <div style={{ fontSize: '0.9rem', fontWeight: current ? '700' : '600' }}>{lesson.title}</div>
-                                        <div style={{ fontSize: '0.75rem', opacity: 0.6 }}>{lesson.duration}</div>
-                                    </div>
-                                </Link>
-                            )}
-                        </div>
-                    );
-                })}
+                                {bookLessons.map((lesson) => {
+                                    const index = lessons.findIndex(l => l.id === lesson.id);
+                                    const locked = isLocked(lesson, index);
+                                    const current = lesson.id === lessonId;
+
+                                    return (
+                                        <SidebarItem 
+                                            key={lesson.id} 
+                                            lesson={lesson} 
+                                            index={index} 
+                                            locked={locked} 
+                                            current={current} 
+                                            slug={slug} 
+                                            getStatusIcon={getStatusIcon} 
+                                        />
+                                    );
+                                })}
+                            </div>
+                        );
+                    })
+                ) : null}
+
+                {/* Unassigned Lessons */}
+                {lessons.filter(l => !l.book_id).length > 0 && (
+                    <div>
+                        {(course.books?.length > 0) && (
+                            <div style={{ padding: '0 1.5rem 0.5rem', fontSize: '0.75rem', fontWeight: '800', textTransform: 'uppercase', color: 'var(--maroon)', opacity: 0.8 }}>
+                                📜 General Lessons
+                            </div>
+                        )}
+                        {lessons.filter(l => !l.book_id).map((lesson) => {
+                            const index = lessons.findIndex(l => l.id === lesson.id);
+                            const locked = isLocked(lesson, index);
+                            const current = lesson.id === lessonId;
+
+                            return (
+                                <SidebarItem 
+                                    key={lesson.id} 
+                                    lesson={lesson} 
+                                    index={index} 
+                                    locked={locked} 
+                                    current={current} 
+                                    slug={slug} 
+                                    getStatusIcon={getStatusIcon} 
+                                />
+                            );
+                        })}
+                    </div>
+                )}
             </div>
         </aside>
     );

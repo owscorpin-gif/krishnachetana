@@ -101,11 +101,12 @@ export default function AdminDashboardPage() {
         { id: "overview", label: "Overview", icon: "📊" },
         { id: "categories", label: "Categories", icon: "📁" },
         { id: "courses", label: "Courses", icon: "📚" },
+        { id: "books", label: "Books", icon: "📖" },
         { id: "lessons", label: "Lessons", icon: "🎬" },
         { id: "quizzes", label: "Quizzes", icon: "🧠" },
         { id: "students", label: "Students", icon: "👥" },
         { id: "teachers", label: "Teachers", icon: "📿" },
-        { id: "library", label: "Library", icon: "📖" },
+        { id: "library", label: "Library", icon: "📜" },
         { id: "rituals", label: "Rituals & Pooja", icon: "🔥" },
         { id: "security", label: "Security", icon: "🛡️" }
     ];
@@ -177,6 +178,7 @@ export default function AdminDashboardPage() {
                         {activeTab === "overview" && <OverviewSection data={data} />}
                         {activeTab === "categories" && <CategoriesSection categories={data.categories} refresh={loadInitialData} />}
                         {activeTab === "courses" && <CoursesSection courses={data.courses} categories={data.categories} teachers={data.teachers} refresh={loadInitialData} />}
+                        {activeTab === "books" && <BooksSection courses={data.courses} refresh={loadInitialData} />}
                         {activeTab === "lessons" && <LessonsSection courses={data.courses} refresh={loadInitialData} />}
                         {activeTab === "quizzes" && <QuizzesSection courses={data.courses} />}
                         {activeTab === "students" && <StudentsSection students={data.students} courses={data.courses} refresh={loadInitialData} />}
@@ -737,14 +739,149 @@ function CoursesSection({ courses, categories, teachers, refresh }) {
     );
 }
 
-function LessonsSection({ courses, refresh }) {
+function BooksSection({ courses, refresh }) {
     const [selectedCourse, setSelectedCourse] = useState("");
-    const [lessons, setLessons] = useState([]);
+    const [books, setBooks] = useState([]);
     const [loading, setLoading] = useState(false);
-    const [newItem, setNewItem] = useState({ title: '', slug: '', youtube_url: '', order_index: '', is_free_preview: false, quiz_required: false });
+    const [newItem, setNewItem] = useState({ title: '', google_drive_url: '', order_index: '' });
 
     useEffect(() => {
-        if (selectedCourse) loadLessons();
+        if (selectedCourse) loadBooks();
+    }, [selectedCourse]);
+
+    const loadBooks = async () => {
+        try {
+            const data = await adminApi.getBooks(selectedCourse);
+            setBooks(data);
+            setNewItem(prev => ({ ...prev, order_index: data.length + 1 }));
+        } catch (err) { console.error(err); }
+    };
+
+    const handleSubmit = async (e) => {
+        e.preventDefault();
+        setLoading(true);
+        try {
+            await adminApi.createBook({ ...newItem, course_id: selectedCourse });
+            setNewItem({ title: '', google_drive_url: '', order_index: books.length + 2 });
+            loadBooks();
+            await refresh();
+        } catch (err) { alert(err.message); } finally { setLoading(false); }
+    };
+
+    const handleDelete = async (id) => {
+        if (!confirm("Remove this book? Lessons attached to it will become unassigned.")) return;
+        try {
+            await adminApi.deleteBook(id);
+            loadBooks();
+            await refresh();
+        } catch (err) { alert(err.message); }
+    };
+
+    return (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '2rem' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <select
+                    style={{ ...inputStyle, width: '300px' }}
+                    value={selectedCourse}
+                    onChange={e => setSelectedCourse(e.target.value)}
+                >
+                    <option value="">Select Course to Manage Books</option>
+                    {courses.map(c => <option key={c.id} value={c.id}>{c.title}</option>)}
+                </select>
+            </div>
+
+            {selectedCourse && (
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 2fr', gap: '3rem' }}>
+                    <div style={{ backgroundColor: 'var(--card-bg)', padding: '2.5rem', borderRadius: '24px', border: '1px solid var(--border)' }}>
+                        <h3 style={{ marginBottom: '1.5rem', color: 'var(--maroon)' }}>Add New Book</h3>
+                        <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '1.2rem' }}>
+                            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem' }}>
+                                <label style={{ fontSize: '0.85rem', fontWeight: '700', opacity: 0.7 }}>Book Title</label>
+                                <input
+                                    placeholder="e.g. Bhagavad Gita Chapter 1"
+                                    required
+                                    value={newItem.title}
+                                    onChange={e => setNewItem({ ...newItem, title: e.target.value })}
+                                    style={inputStyle}
+                                />
+                            </div>
+                            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem' }}>
+                                <label style={{ fontSize: '0.85rem', fontWeight: '700', opacity: 0.7 }}>Google Drive Link</label>
+                                <input
+                                    placeholder="https://drive.google.com/..."
+                                    value={newItem.google_drive_url}
+                                    onChange={e => setNewItem({ ...newItem, google_drive_url: e.target.value })}
+                                    style={inputStyle}
+                                />
+                            </div>
+                            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem' }}>
+                                <label style={{ fontSize: '0.85rem', fontWeight: '700', opacity: 0.7 }}>Order Index</label>
+                                <input
+                                    type="number"
+                                    required
+                                    value={newItem.order_index}
+                                    onChange={e => setNewItem({ ...newItem, order_index: e.target.value })}
+                                    style={inputStyle}
+                                />
+                            </div>
+                            <Button type="submit" disabled={loading} style={{ width: '100%', marginTop: '0.5rem' }}>Create Book</Button>
+                        </form>
+                    </div>
+
+                    <div style={{ backgroundColor: 'var(--card-bg)', padding: '2rem', borderRadius: '24px', border: '1px solid var(--border)' }}>
+                        <table style={tableStyle}>
+                            <thead>
+                                <tr style={tableHeaderStyle}>
+                                    <th>#</th>
+                                    <th>Book Title</th>
+                                    <th>Drive Link</th>
+                                    <th>Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {books.length === 0 ? (
+                                    <tr><td colSpan="4" style={{ textAlign: 'center', padding: '2rem', opacity: 0.5 }}>No books found for this course.</td></tr>
+                                ) : books.map(book => (
+                                    <tr key={book.id} style={tableRowStyle}>
+                                        <td style={{ opacity: 0.5 }}>{book.order_index}</td>
+                                        <td style={{ fontWeight: '700' }}>{book.title}</td>
+                                        <td>
+                                            {book.google_drive_url ? (
+                                                <a href={book.google_drive_url} target="_blank" rel="noopener noreferrer" style={{ color: 'var(--saffron)', fontSize: '0.8rem' }}>View Link</a>
+                                            ) : (
+                                                <span style={{ opacity: 0.3 }}>N/A</span>
+                                            )}
+                                        </td>
+                                        <td>
+                                            <button onClick={() => handleDelete(book.id)} style={deleteBtnStyle}>Delete</button>
+                                        </td>
+                                    </tr>
+                                ))}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            )}
+        </div>
+    );
+}
+
+function LessonsSection({ courses, refresh }) {
+    const [selectedCourse, setSelectedCourse] = useState("");
+    const [selectedBook, setSelectedBook] = useState("");
+    const [lessons, setLessons] = useState([]);
+    const [books, setBooks] = useState([]);
+    const [loading, setLoading] = useState(false);
+    const [newItem, setNewItem] = useState({ title: '', slug: '', youtube_url: '', order_index: '', is_free_preview: false, quiz_required: false, book_id: '' });
+
+    useEffect(() => {
+        if (selectedCourse) {
+            loadLessons();
+            loadBooks();
+        } else {
+            setLessons([]);
+            setBooks([]);
+        }
     }, [selectedCourse]);
 
     const loadLessons = async () => {
@@ -752,6 +889,13 @@ function LessonsSection({ courses, refresh }) {
             const data = await adminApi.getLessons(selectedCourse);
             setLessons(data);
             setNewItem(prev => ({ ...prev, order_index: data.length + 1 }));
+        } catch (err) { console.error(err); }
+    };
+
+    const loadBooks = async () => {
+        try {
+            const data = await adminApi.getBooks(selectedCourse);
+            setBooks(data);
         } catch (err) { console.error(err); }
     };
 
@@ -775,14 +919,30 @@ function LessonsSection({ courses, refresh }) {
 
     return (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '2rem' }}>
-            <select
-                style={{ ...inputStyle, width: '300px' }}
-                value={selectedCourse}
-                onChange={e => setSelectedCourse(e.target.value)}
-            >
-                <option value="">Select Course to Manage Lessons</option>
-                {courses.map(c => <option key={c.id} value={c.id}>{c.title}</option>)}
-            </select>
+            <div style={{ display: 'flex', gap: '1rem' }}>
+                <select
+                    style={{ ...inputStyle, width: '300px' }}
+                    value={selectedCourse}
+                    onChange={e => {
+                        setSelectedCourse(e.target.value);
+                        setSelectedBook("");
+                    }}
+                >
+                    <option value="">Select Course</option>
+                    {courses.map(c => <option key={c.id} value={c.id}>{c.title}</option>)}
+                </select>
+
+                <select
+                    style={{ ...inputStyle, width: '300px' }}
+                    value={selectedBook}
+                    onChange={e => setSelectedBook(e.target.value)}
+                    disabled={!selectedCourse}
+                >
+                    <option value="">Show All Books</option>
+                    <option value="none">Unassigned Lessons</option>
+                    {books.map(b => <option key={b.id} value={b.id}>{b.title}</option>)}
+                </select>
+            </div>
 
             {selectedCourse && (
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 2fr', gap: '3rem' }}>
@@ -811,6 +971,14 @@ function LessonsSection({ courses, refresh }) {
                                 onChange={e => setNewItem({ ...newItem, order_index: e.target.value })}
                                 style={inputStyle}
                             />
+                            <select
+                                style={inputStyle}
+                                value={newItem.book_id}
+                                onChange={e => setNewItem({ ...newItem, book_id: e.target.value })}
+                            >
+                                <option value="">Select Book (Optional)</option>
+                                {books.map(b => <option key={b.id} value={b.id}>{b.title}</option>)}
+                            </select>
                             <div style={{ display: 'flex', gap: '1.5rem', fontSize: '0.9rem' }}>
                                 <label style={{ display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer' }}>
                                     <input type="checkbox" checked={newItem.is_free_preview} onChange={e => setNewItem({ ...newItem, is_free_preview: e.target.checked })} />
@@ -836,17 +1004,26 @@ function LessonsSection({ courses, refresh }) {
                             </tr>
                         </thead>
                         <tbody>
-                            {lessons.map(lesson => (
-                                <tr key={lesson.id} style={tableRowStyle}>
-                                    <td style={{ opacity: 0.5 }}>{lesson.order_index}</td>
-                                    <td style={{ fontWeight: '600' }}>{lesson.title}</td>
-                                    <td>{lesson.is_free_preview ? '✅' : '❌'}</td>
-                                    <td>{lesson.quiz_required ? '✅' : '❌'}</td>
-                                    <td>
-                                        <button onClick={() => handleDelete(lesson.id)} style={deleteBtnStyle}>Remove</button>
-                                    </td>
-                                </tr>
-                            ))}
+                            {lessons
+                                .filter(l => !selectedBook || (selectedBook === 'none' ? !l.book_id : l.book_id === selectedBook))
+                                .map(lesson => (
+                                    <tr key={lesson.id} style={tableRowStyle}>
+                                        <td style={{ opacity: 0.5 }}>{lesson.order_index}</td>
+                                        <td style={{ fontWeight: '600' }}>
+                                            <div>{lesson.title}</div>
+                                            {!selectedBook && (
+                                                <div style={{ fontSize: '0.7rem', opacity: 0.5 }}>
+                                                    {lesson.book_id ? `Book: ${books.find(b => b.id === lesson.book_id)?.title || '...'}` : 'No Book'}
+                                                </div>
+                                            )}
+                                        </td>
+                                        <td>{lesson.is_free_preview ? '✅' : '❌'}</td>
+                                        <td>{lesson.quiz_required ? '✅' : '❌'}</td>
+                                        <td>
+                                            <button onClick={() => handleDelete(lesson.id)} style={deleteBtnStyle}>Remove</button>
+                                        </td>
+                                    </tr>
+                                ))}
                         </tbody>
                     </table>
                 </div>
@@ -859,7 +1036,7 @@ function QuizzesSection({ courses }) {
     const [selectedCourse, setSelectedCourse] = useState("");
     const [selectedLesson, setSelectedLesson] = useState("");
     const [lessons, setLessons] = useState([]);
-    const [quiz, setQuiz] = useState({ questions: [], passing_score: 80 });
+    const [quiz, setQuiz] = useState({ questions: [], passing_score: 80, is_live: false, is_active: true });
     const [savedQuiz, setSavedQuiz] = useState(null); // tracks last-saved state
     const [loading, setLoading] = useState(false);
     const [collapsedQs, setCollapsedQs] = useState({}); // tracks which questions are collapsed
@@ -877,7 +1054,7 @@ function QuizzesSection({ courses }) {
             adminApi.getQuiz(selectedLesson).then(data => {
                 const initial = data
                     ? data
-                    : { lesson_id: selectedLesson, questions: [], passing_score: 80 };
+                    : { lesson_id: selectedLesson, questions: [], passing_score: 80, is_live: false, is_active: true };
                 setQuiz(initial);
                 setSavedQuiz(JSON.parse(JSON.stringify(initial)));
                 setCollapsedQs({});
@@ -965,6 +1142,75 @@ function QuizzesSection({ courses }) {
                         <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
                             <span style={{ fontSize: '0.88rem', opacity: 0.65 }}>Passing Score %:</span>
                             <input type="number" value={quiz.passing_score} onChange={e => setQuiz({ ...quiz, passing_score: e.target.value })} style={{ ...inputStyle, width: '80px' }} />
+                        </div>
+                    </div>
+
+                    {/* Quiz System Settings */}
+                    <div style={{ 
+                        display: 'flex', 
+                        gap: '2rem', 
+                        padding: '1.2rem', 
+                        backgroundColor: 'rgba(0,0,0,0.02)', 
+                        borderRadius: '16px', 
+                        marginBottom: '2rem',
+                        border: '1px solid var(--border)',
+                        alignItems: 'center',
+                        flexWrap: 'wrap'
+                    }}>
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem' }}>
+                            <span style={{ fontSize: '0.75rem', fontWeight: '800', textTransform: 'uppercase', opacity: 0.5 }}>Test Mode</span>
+                            <div style={{ display: 'flex', gap: '0.5rem', backgroundColor: 'var(--background)', padding: '4px', borderRadius: '10px', border: '1px solid var(--border)' }}>
+                                <button 
+                                    onClick={() => setQuiz({ ...quiz, is_live: false })}
+                                    style={{ 
+                                        padding: '6px 16px', borderRadius: '8px', border: 'none', cursor: 'pointer', fontSize: '0.85rem', fontWeight: '700',
+                                        backgroundColor: !quiz.is_live ? 'var(--saffron)' : 'transparent',
+                                        color: !quiz.is_live ? 'white' : 'var(--foreground)',
+                                        transition: 'all 0.2s'
+                                    }}
+                                >Normal Test</button>
+                                <button 
+                                    onClick={() => setQuiz({ ...quiz, is_live: true })}
+                                    style={{ 
+                                        padding: '6px 16px', borderRadius: '8px', border: 'none', cursor: 'pointer', fontSize: '0.85rem', fontWeight: '700',
+                                        backgroundColor: quiz.is_live ? 'var(--maroon)' : 'transparent',
+                                        color: quiz.is_live ? 'white' : 'var(--foreground)',
+                                        transition: 'all 0.2s'
+                                    }}
+                                >Live Test ⚡</button>
+                            </div>
+                        </div>
+
+                        {quiz.is_live && (
+                            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem' }}>
+                                <span style={{ fontSize: '0.75rem', fontWeight: '800', textTransform: 'uppercase', opacity: 0.5 }}>System Status</span>
+                                <div style={{ display: 'flex', gap: '0.5rem', backgroundColor: 'var(--background)', padding: '4px', borderRadius: '10px', border: '1px solid var(--border)' }}>
+                                    <button 
+                                        onClick={() => setQuiz({ ...quiz, is_active: true })}
+                                        style={{ 
+                                            padding: '6px 16px', borderRadius: '8px', border: 'none', cursor: 'pointer', fontSize: '0.85rem', fontWeight: '700',
+                                            backgroundColor: quiz.is_active ? '#10b981' : 'transparent',
+                                            color: quiz.is_active ? 'white' : 'var(--foreground)',
+                                            transition: 'all 0.2s'
+                                        }}
+                                    >System ON (Live)</button>
+                                    <button 
+                                        onClick={() => setQuiz({ ...quiz, is_active: false })}
+                                        style={{ 
+                                            padding: '6px 16px', borderRadius: '8px', border: 'none', cursor: 'pointer', fontSize: '0.85rem', fontWeight: '700',
+                                            backgroundColor: !quiz.is_active ? '#ef4444' : 'transparent',
+                                            color: !quiz.is_active ? 'white' : 'var(--foreground)',
+                                            transition: 'all 0.2s'
+                                        }}
+                                    >System OFF (Disabled)</button>
+                                </div>
+                            </div>
+                        )}
+
+                        <div style={{ flex: 1, minWidth: '200px', fontSize: '0.82rem', opacity: 0.6, fontStyle: 'italic' }}>
+                            {quiz.is_live 
+                                ? (quiz.is_active ? "The test is currently LIVE and visible to all eligible students." : "The test is CLOSED and disabled for students until you turn it ON.") 
+                                : "Normal tests are always available to students as soon as they reach this lesson."}
                         </div>
                     </div>
 

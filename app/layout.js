@@ -4,6 +4,7 @@ import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import { ThemeProvider } from "@/components/ThemeProvider";
 import { AuthProvider } from "@/components/AuthContext";
+import PWARegistry from "@/components/PWARegistry";
 
 const playfair = Playfair_Display({
   subsets: ["latin"],
@@ -44,6 +45,13 @@ export const metadata = {
     title: "Krishna Chetana | Spiritual Learning Platform",
     description: "Modern Spiritual Learning Platform for Vedic Wisdom & Conscious Living",
   },
+  manifest: "/manifest.json",
+  themeColor: "#8B2E15",
+  appleWebApp: {
+    title: "Krishna Chetana",
+    statusBarStyle: "black-translucent",
+    startupImage: ["/logo.png"]
+  }
 };
 
 export default function RootLayout({ children }) {
@@ -52,6 +60,7 @@ export default function RootLayout({ children }) {
       <body className={`${playfair.variable} ${inter.variable}`} suppressHydrationWarning>
         <ThemeProvider>
           <AuthProvider>
+            <PWARegistry />
             <Navbar />
             {children}
             <Footer />

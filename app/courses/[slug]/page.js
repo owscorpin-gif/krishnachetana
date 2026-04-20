@@ -7,6 +7,34 @@ import { redirect } from "next/navigation";
 import { formatImageUrl } from "@/lib/utils";
 import { enrollInCourseAction } from "@/app/course_actions";
 
+const LessonLink = ({ lesson, index, course, isEnrolled, isAdmin }) => (
+    <Link
+        href={`/courses/${course.slug}/${lesson.id}${lesson.token ? `?token=${lesson.token}` : ''}`}
+        style={{ textDecoration: 'none' }}
+    >
+        <div style={{
+            padding: '1.5rem',
+            backgroundColor: 'var(--card-bg)',
+            border: '1px solid var(--border)',
+            borderRadius: '12px',
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            transition: 'all 0.2s ease'
+        }} className="hover-shadow">
+            <span style={{ fontWeight: '600', color: 'var(--foreground)' }}>Lesson {index}: {lesson.title}</span>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
+                <span style={{ fontSize: '0.8rem', opacity: 0.5, color: 'var(--foreground)' }}>Video</span>
+                {lesson.is_free_preview ? (
+                    <span style={{ fontSize: '0.75rem', backgroundColor: 'var(--saffron-light)', color: 'var(--maroon)', padding: '2px 8px', borderRadius: '4px', fontWeight: '700' }}>FREE PREVIEW</span>
+                ) : (
+                    <span style={{ opacity: 0.5 }}>{!isEnrolled && !isAdmin ? '🔒' : '✅'}</span>
+                )}
+            </div>
+        </div>
+    </Link>
+);
+
 export default async function CourseDetail({ params }) {
     const { slug } = await params;
     const supabase = await createClient();
@@ -112,35 +140,59 @@ export default async function CourseDetail({ params }) {
                     </p>
 
                     <h2 style={{ fontFamily: 'var(--font-serif)', fontSize: '2rem', marginBottom: '1.5rem' }}>Curriculum</h2>
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-                        {lessonsWithTokens.length > 0 ? lessonsWithTokens.map((lesson, i) => (
-                            <Link
-                                key={lesson.id}
-                                href={`/courses/${course.slug}/${lesson.id}${lesson.token ? `?token=${lesson.token}` : ''}`}
-                                style={{ textDecoration: 'none' }}
-                            >
-                                <div style={{
-                                    padding: '1.5rem',
-                                    backgroundColor: 'var(--card-bg)',
-                                    border: '1px solid var(--border)',
-                                    borderRadius: '12px',
-                                    display: 'flex',
-                                    justifyContent: 'space-between',
-                                    alignItems: 'center',
-                                    transition: 'all 0.2s ease'
-                                }} className="hover-shadow">
-                                    <span style={{ fontWeight: '600', color: 'var(--foreground)' }}>Lesson {lesson.order_index || i + 1}: {lesson.title}</span>
-                                    <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
-                                        <span style={{ fontSize: '0.8rem', opacity: 0.5, color: 'var(--foreground)' }}>Video</span>
-                                        {lesson.is_free_preview ? (
-                                            <span style={{ fontSize: '0.75rem', backgroundColor: 'var(--saffron-light)', color: 'var(--maroon)', padding: '2px 8px', borderRadius: '4px', fontWeight: '700' }}>FREE PREVIEW</span>
-                                        ) : (
-                                            <span style={{ opacity: 0.5 }}>{!isEnrolled && !isAdmin ? '🔒' : '✅'}</span>
-                                        )}
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '2.5rem' }}>
+                        {course.books && course.books.length > 0 ? (
+                            course.books.map((book) => {
+                                const bookLessons = lessonsWithTokens.filter(l => l.book_id === book.id);
+                                if (bookLessons.length === 0) return null;
+
+                                return (
+                                    <div key={book.id}>
+                                        <div style={{ 
+                                            display: 'flex', 
+                                            justifyContent: 'space-between', 
+                                            alignItems: 'baseline',
+                                            borderBottom: '2px solid var(--saffron-light)',
+                                            paddingBottom: '0.8rem',
+                                            marginBottom: '1.2rem'
+                                        }}>
+                                            <h3 style={{ fontFamily: 'var(--font-serif)', fontSize: '1.5rem', color: 'var(--maroon)' }}>
+                                                {book.title}
+                                            </h3>
+                                            {book.google_drive_url && (
+                                                <a 
+                                                    href={book.google_drive_url} 
+                                                    target="_blank" 
+                                                    rel="noopener noreferrer"
+                                                    style={{ fontSize: '0.85rem', color: 'var(--saffron)', fontWeight: '700', textDecoration: 'none' }}
+                                                >
+                                                    📂 Study Material Link
+                                                </a>
+                                            )}
+                                        </div>
+                                        <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+                                            {bookLessons.map((lesson, i) => (
+                                                <LessonLink key={lesson.id} lesson={lesson} index={lesson.order_index || i + 1} course={course} isEnrolled={isEnrolled} isAdmin={isAdmin} />
+                                            ))}
+                                        </div>
                                     </div>
+                                );
+                            })
+                        ) : null}
+
+                        {/* Unassigned Lessons Fallback */}
+                        {lessonsWithTokens.filter(l => !l.book_id).length > 0 && (
+                            <div>
+                                {(course.books?.length > 0) && <h3 style={{ fontFamily: 'var(--font-serif)', fontSize: '1.5rem', color: 'var(--maroon)', borderBottom: '2px solid var(--saffron-light)', paddingBottom: '0.8rem', marginBottom: '1.2rem' }}>General Lessons</h3>}
+                                <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+                                    {lessonsWithTokens.filter(l => !l.book_id).map((lesson, i) => (
+                                        <LessonLink key={lesson.id} lesson={lesson} index={lesson.order_index || i + 1} course={course} isEnrolled={isEnrolled} isAdmin={isAdmin} />
+                                    ))}
                                 </div>
-                            </Link>
-                        )) : (
+                            </div>
+                        )}
+
+                        {lessonsWithTokens.length === 0 && (
                             <p style={{ opacity: 0.6 }}>Curriculum details coming soon...</p>
                         )}
                         

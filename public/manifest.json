@@ -1,0 +1,33 @@
+{
+  "name": "Krishna Chetana",
+  "short_name": "Krishna Chetana",
+  "description": "Modern Spiritual Learning Platform for Vedic Wisdom and Conscious Living.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#8B2E15",
+  "icons": [
+    {
+      "src": "/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ],
+  "orientation": "portrait",
+  "scope": "/",
+  "categories": ["education", "spirituality"],
+  "screenshots": [
+    {
+      "src": "/logo.png",
+      "sizes": "800x600",
+      "type": "image/png"
+    }
+  ]
+}

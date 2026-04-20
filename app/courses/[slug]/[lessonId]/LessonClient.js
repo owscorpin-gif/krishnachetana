@@ -138,15 +138,25 @@ export default function LessonClient({
                     {/* Quiz Section */}
                     {currentLesson.quiz_required && !currentLessonProgress.quizPassed && currentLesson.quiz && (
                         <div style={{ marginTop: '3rem', paddingTop: '3rem', borderTop: '2px dashed var(--border)' }}>
-                            <div style={{ textAlign: 'center', marginBottom: '2.5rem' }}>
-                                <span style={{ color: 'var(--saffron)', fontWeight: '700', textTransform: 'uppercase', fontSize: '0.8rem', letterSpacing: '0.1em' }}>Assessment</span>
-                                <h2 style={{ fontFamily: 'var(--font-serif)', fontSize: '2rem' }}>Lesson Quiz</h2>
-                                <p style={{ opacity: 0.6 }}>Pass this quiz to unlock the next lesson.</p>
-                            </div>
+                            {(currentLesson.quiz.is_live && !currentLesson.quiz.is_active) ? (
+                                <div style={{ textAlign: 'center', padding: '3rem', backgroundColor: 'rgba(0,0,0,0.02)', borderRadius: '24px', border: '1px solid var(--border)' }}>
+                                    <div style={{ fontSize: '3rem', marginBottom: '1rem' }}>⏳</div>
+                                    <h3 style={{ color: 'var(--maroon)', marginBottom: '0.5rem' }}>Live Test Currently Closed</h3>
+                                    <p style={{ opacity: 0.6, maxWidth: '500px', margin: '0 auto' }}>This ritual evaluation is in &quot;Live Mode&quot; and is currently disabled by the system. Please wait for the facilitator to go live.</p>
+                                </div>
+                            ) : (
+                                <>
+                                    <div style={{ textAlign: 'center', marginBottom: '2.5rem' }}>
+                                        <span style={{ color: 'var(--saffron)', fontWeight: '700', textTransform: 'uppercase', fontSize: '0.8rem', letterSpacing: '0.1em' }}>Assessment</span>
+                                        <h2 style={{ fontFamily: 'var(--font-serif)', fontSize: '2rem' }}>Lesson Quiz</h2>
+                                        <p style={{ opacity: 0.6 }}>Pass this quiz to unlock the next lesson.</p>
+                                    </div>
 
-                            <div style={{ maxWidth: '700px', margin: '0 auto' }}>
-                                <QuizComponent quiz={currentLesson.quiz} onPass={handleQuizPass} onFail={() => { }} />
-                            </div>
+                                    <div style={{ maxWidth: '700px', margin: '0 auto' }}>
+                                        <QuizComponent quiz={currentLesson.quiz} onPass={handleQuizPass} onFail={() => { }} />
+                                    </div>
+                                </>
+                            )}
                         </div>
                     )}
 

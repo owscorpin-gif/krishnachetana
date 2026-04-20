@@ -28,6 +28,16 @@ CREATE TABLE IF NOT EXISTS courses (
     created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
 );
 
+-- Books Table
+CREATE TABLE IF NOT EXISTS books (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    course_id UUID REFERENCES courses(id) ON DELETE CASCADE,
+    title TEXT NOT NULL,
+    google_drive_url TEXT,
+    order_index INTEGER NOT NULL DEFAULT 0,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
+);
+
 -- Teachers Table
 CREATE TABLE IF NOT EXISTS teachers (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
@@ -55,6 +65,7 @@ CREATE TABLE IF NOT EXISTS library_items (
 CREATE TABLE IF NOT EXISTS lessons (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
     course_id UUID REFERENCES courses(id) ON DELETE CASCADE,
+    book_id UUID REFERENCES books(id) ON DELETE SET NULL,
     title TEXT NOT NULL,
     slug TEXT NOT NULL,
     description TEXT,
@@ -86,6 +97,8 @@ CREATE TABLE IF NOT EXISTS quizzes (
     title TEXT,
     questions JSONB NOT NULL, -- Array of objects: { question, options, correct_index, explanation }
     passing_score INTEGER DEFAULT 60, -- percentage
+    is_live BOOLEAN DEFAULT FALSE,
+    is_active BOOLEAN DEFAULT TRUE,
     created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
 );
 

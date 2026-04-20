@@ -93,6 +93,18 @@ export async function deleteCourseAction(courseId) {
     return performAdminOperation('Course Deletion', 'courses', 'delete', courseId);
 }
 
+// --- BOOKS ---
+export async function createBookAction(bookData) {
+    return performAdminOperation('Book Creation', 'books', 'insert', {
+        ...bookData,
+        order_index: parseInt(bookData.order_index) || 0
+    }, true, { title: 'string', course_id: 'string' });
+}
+
+export async function deleteBookAction(bookId) {
+    return performAdminOperation('Book Deletion', 'books', 'delete', bookId);
+}
+
 // --- LESSONS ---
 export async function createLessonAction(lessonData) {
     return performAdminOperation('Lesson Creation', 'lessons', 'insert', lessonData, true, { title: 'string', slug: 'string', course_id: 'string', youtube_url: 'string' });
