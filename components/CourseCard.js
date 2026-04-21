@@ -2,7 +2,7 @@
 
 import { motion } from "framer-motion";
 import Link from "next/link";
-import { formatImageUrl } from "@/lib/utils";
+import { formatImageUrl, DEFAULT_FALLBACK_IMAGE } from "@/lib/utils";
 
 export default function CourseCard({ course }) {
     return (
@@ -22,12 +22,12 @@ export default function CourseCard({ course }) {
         >
             <div style={{ position: 'relative', width: '100%', aspectRatio: '16/9', backgroundColor: 'var(--card-bg)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                 <img
-                    src={formatImageUrl(course.image)}
+                    src={formatImageUrl(course.image_url)}
                     alt={course.title}
                     style={{ width: '100%', height: '100%', objectFit: 'cover' }}
                     onError={(e) => {
-                        e.target.src = "https://images.unsplash.com/photo-1545062990-4a95e8e4b787?auto=format&fit=crop&w=800&q=80";
-                        e.target.style.opacity = "0.5";
+                        e.target.src = DEFAULT_FALLBACK_IMAGE;
+                        e.target.style.opacity = "0.7";
                     }}
                 />
                 <div style={{

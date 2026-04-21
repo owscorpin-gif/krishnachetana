@@ -8,7 +8,7 @@ import { Button } from "@/components/Button";
 import SectionHeading from "@/components/SectionHeading";
 import { adminApi } from "@/lib/adminApi";
 import * as securityActions from "@/app/security_actions";
-import { formatImageUrl } from "@/lib/utils";
+import { formatImageUrl, DEFAULT_FALLBACK_IMAGE } from "@/lib/utils";
 
 export default function AdminDashboardPage() {
     const { user, isAdmin, isSuperAdmin, adminAccess, isLoading: authLoading } = useAuth();
@@ -195,6 +195,45 @@ export default function AdminDashboardPage() {
 
 // --- HELPERS ---
 
+function ImagePreview({ url, label }) {
+    const [hasError, setHasError] = useState(false);
+    const formattedUrl = formatImageUrl(url);
+
+    useEffect(() => {
+        setHasError(false);
+    }, [url]);
+
+    if (!url) return null;
+
+    return (
+        <div style={{ marginTop: '0.8rem', borderRadius: '12px', overflow: 'hidden', border: '2px dashed var(--border)', padding: '10px', backgroundColor: 'rgba(0,0,0,0.02)' }}>
+            <p style={{ fontSize: '0.7rem', color: 'var(--sandalwood)', marginBottom: '8px', fontWeight: '700', textTransform: 'uppercase' }}>
+                {label} Live Preview
+            </p>
+            <div style={{ width: '100%', aspectRatio: '16/9', position: 'relative', borderRadius: '8px', overflow: 'hidden', backgroundColor: '#eee' }}>
+                <img 
+                    src={formattedUrl} 
+                    alt="Preview" 
+                    style={{ width: '100%', height: '100%', objectFit: 'cover' }} 
+                    onError={() => setHasError(true)}
+                />
+                {hasError && (
+                    <div style={{ position: 'absolute', inset: 0, backgroundColor: 'rgba(239, 68, 68, 0.1)', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '1rem', textAlign: 'center' }}>
+                        <span style={{ fontSize: '1.5rem', marginBottom: '4px' }}>⚠️</span>
+                        <p style={{ fontSize: '0.75rem', color: '#ef4444', fontWeight: '700' }}>Image Not Loading</p>
+                        <p style={{ fontSize: '0.65rem', color: '#ef4444' }}>Check Drive sharing permissions!</p>
+                    </div>
+                )}
+            </div>
+            {!hasError && (
+                <p style={{ fontSize: '0.65rem', color: '#10b981', marginTop: '6px', fontWeight: '600' }}>
+                    ✓ Visible to public
+                </p>
+            )}
+        </div>
+    );
+}
+
 // --- SUB-COMPONENTS ---
 
 function OverviewSection({ data }) {
@@ -234,7 +273,7 @@ function TeachersSection({ teachers, refresh }) {
             console.log("[UI] Submitting Teacher Form...");
             await adminApi.createTeacher({
                 ...newItem,
-                image: formatImageUrl(newItem.image)
+                image: newItem.image // Save raw URL, let components format it
             });
             alert("Sacred Teacher record successfully manifested in the database!");
             setNewItem({ name: '', slug: '', specialty: '', bio: '', image: '', course_count: 0 });
@@ -298,6 +337,7 @@ function TeachersSection({ teachers, refresh }) {
                         onChange={e => setNewItem({ ...newItem, image: e.target.value })}
                         style={inputStyle}
                     />
+                    <ImagePreview url={newItem.image} label="Teacher Photo" />
                     <Button type="submit" disabled={loading} style={{ width: '100%' }}>
                         {loading ? "Creating..." : "Create Teacher"}
                     </Button>
@@ -319,7 +359,15 @@ function TeachersSection({ teachers, refresh }) {
                         {teachers.map(teacher => (
                             <tr key={teacher.id} style={tableRowStyle}>
                                 <td>
-                                    <img src={formatImageUrl(teacher.image)} alt={teacher.name} style={{ width: '40px', height: '40px', borderRadius: '50%', objectFit: 'cover' }} />
+                                    <img 
+                                        src={formatImageUrl(teacher.image)} 
+                                        alt={teacher.name} 
+                                        style={{ width: '40px', height: '40px', borderRadius: '50%', objectFit: 'cover' }} 
+                                        onError={(e) => {
+                                            e.target.src = DEFAULT_FALLBACK_IMAGE;
+                                            e.target.style.opacity = "0.7";
+                                        }}
+                                    />
                                 </td>
                                 <td style={{ fontWeight: '700' }}>{teacher.name}</td>
                                 <td style={{ opacity: 0.6 }}>{teacher.specialty}</td>
@@ -345,7 +393,7 @@ function LibrarySection({ libraryItems, refresh }) {
         try {
             await adminApi.createLibraryItem({
                 ...newItem,
-                image_url: formatImageUrl(newItem.image_url)
+                image_url: newItem.image_url // Save raw URL
             });
             setNewItem({ title: '', category: 'Articles', duration: '', image_url: '', content_url: '' });
             refresh();
@@ -380,6 +428,7 @@ function LibrarySection({ libraryItems, refresh }) {
                     </select>
                     <input placeholder="Duration/Meta (e.g. 15 min, PDF)" value={newItem.duration} onChange={e => setNewItem({ ...newItem, duration: e.target.value })} style={inputStyle} />
                     <input placeholder="Thumbnail URL" value={newItem.image_url} onChange={e => setNewItem({ ...newItem, image_url: e.target.value })} style={inputStyle} />
+                    <ImagePreview url={newItem.image_url} label="Resource Thumbnail" />
                     <input placeholder="Content URL (Drive / YouTube)" required value={newItem.content_url} onChange={e => setNewItem({ ...newItem, content_url: e.target.value })} style={inputStyle} />
                     <Button type="submit" disabled={loading} style={{ width: '100%' }}>
                         {loading ? "Adding..." : "Add to Library"}
@@ -401,7 +450,15 @@ function LibrarySection({ libraryItems, refresh }) {
                         {libraryItems?.map(item => (
                             <tr key={item.id} style={tableRowStyle}>
                                 <td>
-                                    <img src={formatImageUrl(item.image_url) || 'https://via.placeholder.com/40'} alt={item.title} style={{ width: '40px', height: '40px', borderRadius: '8px', objectFit: 'cover' }} />
+                                    <img 
+                                        src={formatImageUrl(item.image_url)} 
+                                        alt={item.title} 
+                                        style={{ width: '40px', height: '40px', borderRadius: '8px', objectFit: 'cover' }} 
+                                        onError={(e) => {
+                                            e.target.src = DEFAULT_FALLBACK_IMAGE;
+                                            e.target.style.opacity = "0.7";
+                                        }}
+                                    />
                                 </td>
                                 <td style={{ fontWeight: '700' }}>{item.title}</td>
                                 <td>{item.category}</td>
@@ -518,7 +575,7 @@ function CoursesSection({ courses, categories, teachers, refresh }) {
         try {
             await adminApi.createCourse({
                 ...newItem,
-                image_url: formatImageUrl(newItem.image_url),
+                image_url: newItem.image_url, // Save raw URL
                 start_date: newItem.start_date ? new Date(newItem.start_date).toISOString() : null,
                 level: newItem.level
             });
@@ -628,26 +685,7 @@ function CoursesSection({ courses, categories, teachers, refresh }) {
                                 onChange={e => setNewItem({ ...newItem, image_url: e.target.value })}
                                 style={inputStyle}
                             />
-                            {newItem.image_url && (
-                                <div style={{ 
-                                    width: '100%', 
-                                    aspectRatio: '16/9', 
-                                    borderRadius: '12px', 
-                                    overflow: 'hidden', 
-                                    border: '1px solid var(--border)',
-                                    backgroundColor: 'rgba(0,0,0,0.05)',
-                                    display: 'flex',
-                                    alignItems: 'center',
-                                    justifyContent: 'center'
-                                }}>
-                                    <img 
-                                        src={formatImageUrl(newItem.image_url)} 
-                                        alt="Preview" 
-                                        style={{ width: '100%', height: '100%', objectFit: 'cover' }}
-                                        onError={(e) => { e.target.style.display = 'none'; e.target.parentElement.innerHTML = '<span style="font-size: 0.8rem; opacity: 0.5;">Invalid Image URL</span>'; }}
-                                    />
-                                </div>
-                            )}
+                            <ImagePreview url={newItem.image_url} label="Course Thumbnail" />
                         </div>
                         <input
                             type="datetime-local"
@@ -1497,6 +1535,14 @@ function RitualsSection({ data, refresh, isSuperAdmin }) {
         } catch (err) { alert(err.message); }
     };
 
+    const handleDeleteBooking = async (id) => {
+        if (!confirm("Are you sure you want to permanently delete this booking record?")) return;
+        try {
+            await adminApi.deleteBooking(id);
+            refresh();
+        } catch (err) { alert(err.message); }
+    };
+
     return (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '2rem' }}>
             <div style={{ display: 'flex', gap: '1rem', borderBottom: '1px solid var(--border)', paddingBottom: '1rem' }}>
@@ -1644,6 +1690,13 @@ function RitualsSection({ data, refresh, isSuperAdmin }) {
                                                 onClick={() => handleUpdateStatus(booking.id, 'completed')} 
                                                 style={{ ...deleteBtnStyle, backgroundColor: 'var(--maroon)', color: 'white', border: 'none', padding: '4px 8px' }}
                                             >Complete</button>
+                                            
+                                            {isSuperAdmin && (
+                                                <button 
+                                                    onClick={() => handleDeleteBooking(booking.id)} 
+                                                    style={{ ...deleteBtnStyle, border: '1px solid var(--border)', padding: '4px 8px' }}
+                                                >Delete</button>
+                                            )}
                                         </div>
                                     </td>
                                 </tr>
@@ -1764,25 +1817,58 @@ function SecuritySection() {
                     </Button>
                 </div>
                 <div style={scrollContainerStyle}>
-                    {logs.map(log => (
-                        <div key={log.id} style={logItemStyle}>
-                            <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '0.5rem' }}>
-                                <span style={{
-                                    fontSize: '10px',
-                                    fontWeight: '800',
-                                    padding: '2px 6px',
-                                    borderRadius: '4px',
-                                    backgroundColor: log.severity === 'high' ? 'rgba(239, 68, 68, 0.1)' : 'rgba(107, 114, 128, 0.1)',
-                                    color: log.severity === 'high' ? '#ef4444' : '#6b7280'
-                                }}>{log.event_type}</span>
-                                <span style={{ fontSize: '10px', opacity: 0.5 }}>{new Date(log.created_at).toLocaleTimeString()}</span>
+                    {logs.map(log => {
+                        const isError = log.event_type === 'SYSTEM_ERROR';
+                        const errorMessage = log.metadata?.message || log.metadata?.error || '';
+                        
+                        return (
+                            <div key={log.id} style={{
+                                ...logItemStyle,
+                                borderLeft: isError ? '3px solid #ef4444' : '3px solid transparent',
+                                backgroundColor: isError ? 'rgba(239, 68, 68, 0.02)' : 'transparent'
+                            }}>
+                                <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '0.5rem' }}>
+                                    <span style={{
+                                        fontSize: '10px',
+                                        fontWeight: '800',
+                                        padding: '2px 6px',
+                                        borderRadius: '4px',
+                                        backgroundColor: isError ? 'rgba(239, 68, 68, 0.1)' : log.severity === 'high' ? 'rgba(245, 158, 11, 0.1)' : 'rgba(107, 114, 128, 0.1)',
+                                        color: isError ? '#ef4444' : log.severity === 'high' ? '#f59e0b' : '#6b7280'
+                                    }}>{log.event_type}</span>
+                                    <span style={{ fontSize: '10px', opacity: 0.5 }}>{new Date(log.created_at).toLocaleTimeString()}</span>
+                                </div>
+                                <div style={{ fontSize: '0.8rem', fontWeight: '600', color: isError ? '#ef4444' : 'inherit' }}>{log.ip_address || 'Internal System'}</div>
+                                
+                                {isError && errorMessage && (
+                                    <div style={{ 
+                                        marginTop: '0.4rem', 
+                                        padding: '8px', 
+                                        backgroundColor: 'rgba(239, 68, 68, 0.05)', 
+                                        borderRadius: '8px',
+                                        fontSize: '11px',
+                                        fontWeight: '600',
+                                        color: '#b91c1c',
+                                        border: '1px solid rgba(239, 68, 68, 0.1)'
+                                    }}>
+                                        🚨 {errorMessage}
+                                    </div>
+                                )}
+
+                                <pre style={{ 
+                                    fontSize: '9px', 
+                                    marginTop: '0.6rem', 
+                                    color: 'var(--sandalwood)', 
+                                    whiteSpace: 'pre-wrap',
+                                    opacity: isError ? 0.7 : 0.5,
+                                    maxHeight: '100px',
+                                    overflowY: 'auto'
+                                }}>
+                                    {JSON.stringify(log.metadata, null, 2)}
+                                </pre>
                             </div>
-                            <div style={{ fontSize: '0.8rem', fontWeight: '600' }}>{log.ip_address || 'Internal'}</div>
-                            <pre style={{ fontSize: '10px', marginTop: '0.4rem', color: 'var(--sandalwood)', whiteSpace: 'pre-wrap' }}>
-                                {JSON.stringify(log.metadata, null, 2)}
-                            </pre>
-                        </div>
-                    ))}
+                        );
+                    })}
                     {logs.length === 0 && <p style={{ textAlign: 'center', opacity: 0.5, padding: '2rem' }}>Peace prevails. No threats detected.</p>}
                 </div>
             </div>

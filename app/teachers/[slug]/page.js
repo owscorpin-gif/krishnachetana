@@ -5,7 +5,7 @@ import { publicApi } from "@/lib/publicApi";
 import CourseCard from "@/components/CourseCard";
 import { Button } from "@/components/Button";
 import Link from "next/link";
-import { formatImageUrl } from "@/lib/utils";
+import { formatImageUrl, DEFAULT_FALLBACK_IMAGE } from "@/lib/utils";
 
 export default function TeacherProfile({ params }) {
     const resolvedParams = use(params);
@@ -68,7 +68,15 @@ export default function TeacherProfile({ params }) {
                         alignItems: 'center',
                         justifyContent: 'center'
                     }}>
-                        <img src={formatImageUrl(teacher.image)} alt={teacher.name} style={{ width: '100%', height: '100%', objectFit: 'contain' }} />
+                        <img 
+                            src={formatImageUrl(teacher.image)} 
+                            alt={teacher.name} 
+                            style={{ width: '100%', height: '100%', objectFit: 'contain' }} 
+                            onError={(e) => {
+                                e.target.src = DEFAULT_FALLBACK_IMAGE;
+                                e.target.style.opacity = "0.7";
+                            }}
+                        />
                     </div>
 
                     <div>

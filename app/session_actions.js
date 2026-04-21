@@ -24,13 +24,25 @@ export async function recordSession(userId, sessionId, deviceInfo, ip) {
 
         // 2. Check if device is new for this user (historical check)
         const fingerprint = deviceInfo + '-' + ip;
-        const { count: historicalCount } = await supabase
-            .from('user_sessions')
-            .select('*', { count: 'exact', head: true })
-            .eq('user_id', userId)
-            .or(`device_fingerprint.eq.${fingerprint},device_info.eq.${deviceInfo}`);
-
-        const isNewDevice = historicalCount === 0;
+        let isNewDevice = true;
+        try {
+            const { count: historicalCount } = await supabase
+                .from('user_sessions')
+                .select('*', { count: 'exact', head: true })
+                .eq('user_id', userId)
+                .or(`device_fingerprint.eq.${fingerprint},device_info.eq.${deviceInfo}`);
+            
+            isNewDevice = historicalCount === 0;
+        } catch (e) {
+            // Fallback if device_fingerprint column is missing
+            const { count: fallbackCount } = await supabase
+                .from('user_sessions')
+                .select('*', { count: 'exact', head: true })
+                .eq('user_id', userId)
+                .eq('device_info', deviceInfo);
+            
+            isNewDevice = fallbackCount === 0;
+        }
 
         if (isNewDevice) {
             // In a real app, we'd fetch the user's email and send an alert
@@ -65,20 +77,33 @@ export async function recordSession(userId, sessionId, deviceInfo, ip) {
             });
         }
 
-        // 4. Record the new session (upsert to update last_active if same session_id)
-        const { error: insertError } = await supabase
-            .from('user_sessions')
-            .upsert({
-                user_id: userId,
-                session_id: sessionId,
-                device_info: deviceInfo,
-                device_fingerprint: fingerprint,
-                ip_address: ip,
-                is_revoked: false,
-                last_active_at: new Date().toISOString()
-            }, { onConflict: 'session_id' });
+        // 4. Record the new session
+        const sessionData = {
+            user_id: userId,
+            session_id: sessionId,
+            device_info: deviceInfo,
+            ip_address: ip,
+            is_revoked: false,
+            last_active_at: new Date().toISOString()
+        };
 
-        if (insertError) throw insertError;
+        try {
+            const { error: insertError } = await supabase
+                .from('user_sessions')
+                .upsert({ ...sessionData, device_fingerprint: fingerprint }, { onConflict: 'session_id' });
+            
+            if (insertError) throw insertError;
+        } catch (err) {
+            // Graceful fallback if device_fingerprint column is missing (PGRST204)
+            if (err.code === 'PGRST204') {
+                const { error: fallbackError } = await supabase
+                    .from('user_sessions')
+                    .upsert(sessionData, { onConflict: 'session_id' });
+                if (fallbackError) throw fallbackError;
+            } else {
+                throw err;
+            }
+        }
 
         return { success: true };
     } catch (err) {

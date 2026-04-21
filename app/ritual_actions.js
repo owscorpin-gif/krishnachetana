@@ -121,3 +121,21 @@ export async function updateBookingStatusAction(bookingId, status) {
         return { success: false, error: err.message };
     }
 }
+
+/**
+ * Admin: Delete Booking
+ */
+export async function deleteBookingAction(bookingId) {
+    try {
+        const adminSupabase = await createAdminClient();
+        const { error } = await adminSupabase
+            .from('ritual_bookings')
+            .delete()
+            .eq('id', bookingId);
+        if (error) throw error;
+        revalidatePath('/admin/dashboard');
+        return { success: true };
+    } catch (err) {
+        return { success: false, error: err.message };
+    }
+}

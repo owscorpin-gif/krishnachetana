@@ -6,7 +6,7 @@ import { publicApi } from "@/lib/publicApi";
 import { Button } from "@/components/Button";
 import Link from "next/link";
 import { motion } from "framer-motion";
-import { formatImageUrl } from "@/lib/utils";
+import { formatImageUrl, DEFAULT_FALLBACK_IMAGE } from "@/lib/utils";
 
 export default function TeachersPage() {
     const [teachers, setTeachers] = useState([]);
@@ -88,6 +88,10 @@ export default function TeachersPage() {
                                     src={formatImageUrl(teacher.image)}
                                     alt={teacher.name}
                                     style={{ width: '100%', height: '100%', objectFit: 'contain' }}
+                                    onError={(e) => {
+                                        e.target.src = DEFAULT_FALLBACK_IMAGE;
+                                        e.target.style.opacity = "0.7";
+                                    }}
                                 />
                             </div>
 

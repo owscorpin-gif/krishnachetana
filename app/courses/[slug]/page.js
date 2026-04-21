@@ -4,7 +4,7 @@ import { Button } from "@/components/Button";
 import Link from "next/link";
 import { generateLessonToken } from "@/lib/security";
 import { redirect } from "next/navigation";
-import { formatImageUrl } from "@/lib/utils";
+import { formatImageUrl, DEFAULT_FALLBACK_IMAGE } from "@/lib/utils";
 import { enrollInCourseAction } from "@/app/course_actions";
 
 const LessonLink = ({ lesson, index, course, isEnrolled, isAdmin }) => (
@@ -231,7 +231,15 @@ export default async function CourseDetail({ params }) {
                             marginBottom: '1.5rem',
                             backgroundColor: 'var(--background)'
                         }}>
-                            <img src={formatImageUrl(course.image_url) || 'https://images.unsplash.com/photo-1545062990-4a95e8e4b787?auto=format&fit=crop&w=800&q=80'} alt={course.title} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                            <img 
+                                src={formatImageUrl(course.image_url)} 
+                                alt={course.title} 
+                                style={{ width: '100%', height: '100%', objectFit: 'cover' }} 
+                                onError={(e) => {
+                                    e.target.src = DEFAULT_FALLBACK_IMAGE;
+                                    e.target.style.opacity = "0.7";
+                                }}
+                            />
                         </div>
 
                         <h3 style={{ fontSize: '2.5rem', fontWeight: '800', marginBottom: '1.5rem' }}>
