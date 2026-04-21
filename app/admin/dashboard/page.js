@@ -214,6 +214,7 @@ function ImagePreview({ url, label }) {
                 <img 
                     src={formattedUrl} 
                     alt="Preview" 
+                    referrerPolicy="no-referrer"
                     style={{ width: '100%', height: '100%', objectFit: 'cover' }} 
                     onError={() => setHasError(true)}
                 />
@@ -362,6 +363,7 @@ function TeachersSection({ teachers, refresh }) {
                                     <img 
                                         src={formatImageUrl(teacher.image)} 
                                         alt={teacher.name} 
+                                        referrerPolicy="no-referrer"
                                         style={{ width: '40px', height: '40px', borderRadius: '50%', objectFit: 'cover' }} 
                                         onError={(e) => {
                                             e.target.src = DEFAULT_FALLBACK_IMAGE;
@@ -453,6 +455,7 @@ function LibrarySection({ libraryItems, refresh }) {
                                     <img 
                                         src={formatImageUrl(item.image_url)} 
                                         alt={item.title} 
+                                        referrerPolicy="no-referrer"
                                         style={{ width: '40px', height: '40px', borderRadius: '8px', objectFit: 'cover' }} 
                                         onError={(e) => {
                                             e.target.src = DEFAULT_FALLBACK_IMAGE;

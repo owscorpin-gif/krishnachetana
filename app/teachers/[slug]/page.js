@@ -71,6 +71,7 @@ export default function TeacherProfile({ params }) {
                         <img 
                             src={formatImageUrl(teacher.image)} 
                             alt={teacher.name} 
+                            referrerPolicy="no-referrer"
                             style={{ width: '100%', height: '100%', objectFit: 'contain' }} 
                             onError={(e) => {
                                 e.target.src = DEFAULT_FALLBACK_IMAGE;
