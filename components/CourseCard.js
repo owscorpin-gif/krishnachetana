@@ -24,7 +24,6 @@ export default function CourseCard({ course }) {
                 <img
                     src={formatImageUrl(course.image_url)}
                     alt={course.title}
-                    referrerPolicy="no-referrer"
                     style={{ width: '100%', height: '100%', objectFit: 'cover' }}
                     onError={(e) => {
                         e.target.src = DEFAULT_FALLBACK_IMAGE;
