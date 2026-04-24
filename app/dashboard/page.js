@@ -162,6 +162,7 @@ export default function DashboardPage() {
                                     src={userPhoto} 
                                     alt="" 
                                     style={{ width: '80px', height: '80px', borderRadius: '50%', border: '3px solid var(--saffron)', objectFit: 'cover', backgroundColor: 'var(--card-bg)' }} 
+                                    referrerPolicy="no-referrer"
                                 />
                                 <div style={{ position: 'absolute', bottom: 0, right: 0, width: '20px', height: '20px', borderRadius: '50%', backgroundColor: '#10b981', border: '2px solid white' }}></div>
                             </div>
@@ -222,7 +223,12 @@ export default function DashboardPage() {
                                                     flexWrap: 'wrap'
                                                 }}
                                             >
-                                                <img src={item.courses.image_url || "https://images.unsplash.com/photo-1545062990-4a95e8e4b787?auto=format&fit=crop&w=400&q=80"} alt="" style={{ width: '100px', height: '100px', borderRadius: '16px', objectFit: 'cover' }} />
+                                                <img 
+                                                    src={item.courses.image_url || "https://images.unsplash.com/photo-1545062990-4a95e8e4b787?auto=format&fit=crop&w=400&q=80"} 
+                                                    alt="" 
+                                                    style={{ width: '100px', height: '100px', borderRadius: '16px', objectFit: 'cover' }} 
+                                                    referrerPolicy="no-referrer"
+                                                />
                                                 <div style={{ flex: 1, minWidth: '200px' }}>
                                                     <h3 style={{ fontSize: '1.3rem', marginBottom: '0.4rem', color: 'var(--maroon)' }}>{item.courses.title}</h3>
                                                     <p style={{ fontSize: '0.9rem', opacity: 0.7, marginBottom: '1rem' }}>Enrolled on {new Date(item.enrolled_at).toLocaleDateString()}</p>
@@ -278,6 +284,7 @@ export default function DashboardPage() {
                                             src={userPhoto} 
                                             alt="" 
                                             style={{ width: '120px', height: '120px', borderRadius: '50%', border: '4px solid var(--saffron)', marginBottom: '1rem', objectFit: 'cover' }} 
+                                            referrerPolicy="no-referrer"
                                         />
                                         <h3 style={{ color: 'var(--maroon)', fontSize: '1.4rem', marginBottom: '0.5rem' }}>
                                             {profile?.initiation_name || profile?.full_name || "Seeker"}
@@ -366,6 +373,7 @@ export default function DashboardPage() {
                                             src={userPhoto} 
                                             alt="" 
                                             style={{ width: '100px', height: '100px', borderRadius: '50%', border: '2px solid var(--saffron)', marginBottom: '1rem', objectFit: 'cover' }} 
+                                            referrerPolicy="no-referrer"
                                         />
                                         <input 
                                             type="file" 

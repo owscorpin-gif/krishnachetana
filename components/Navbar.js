@@ -180,6 +180,7 @@ export default function Navbar() {
                                     src={formatImageUrl(profile?.avatar_url || user.user_metadata?.avatar_url || `https://api.dicebear.com/7.x/avataaars/svg?seed=${user.email}`)}
                                     alt={profile?.full_name || user.user_metadata?.full_name || user.email}
                                     style={{ width: '32px', height: '32px', borderRadius: '50%', border: '2px solid var(--gold)', backgroundColor: 'var(--ivory)' }}
+                                    referrerPolicy="no-referrer"
                                 />
                                 <span style={{ color: 'var(--foreground)', fontSize: '0.9rem', fontWeight: '600' }}>
                                     {(profile?.full_name || user.user_metadata?.full_name || user.email || '').split(' ')[0]}
@@ -304,6 +305,7 @@ export default function Navbar() {
                                                 src={formatImageUrl(profile?.avatar_url || user.user_metadata?.avatar_url || `https://api.dicebear.com/7.x/avataaars/svg?seed=${user.email}`)}
                                                 alt={profile?.full_name || user.user_metadata?.full_name || user.email}
                                                 style={{ width: '40px', height: '40px', borderRadius: '50%', border: '2px solid var(--gold)', backgroundColor: 'var(--ivory)' }}
+                                                referrerPolicy="no-referrer"
                                             />
                                             <div>
                                                 <div style={{ fontWeight: '700', fontSize: '1rem' }}>{profile?.full_name || user.user_metadata?.full_name || user.email}</div>

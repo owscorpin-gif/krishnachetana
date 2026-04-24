@@ -88,6 +88,7 @@ export default function TeachersPage() {
                                     src={formatImageUrl(teacher.image)}
                                     alt={teacher.name}
                                     style={{ width: '100%', height: '100%', objectFit: 'contain' }}
+                                    referrerPolicy="no-referrer"
                                     onError={(e) => {
                                         e.target.src = DEFAULT_FALLBACK_IMAGE;
                                         e.target.style.opacity = "0.7";

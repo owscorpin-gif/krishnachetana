@@ -60,6 +60,7 @@ export default function UpcomingLivePrograms() {
                                     src={formatImageUrl(event.image_url) || "https://images.unsplash.com/photo-1524250502761-1ac6f2e30d43?auto=format&fit=crop&w=400&q=80"}
                                     alt={event.title}
                                     style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                                    referrerPolicy="no-referrer"
                                 />
                             </div>
                             <div style={{ padding: '1.5rem', flexGrow: 1 }}>

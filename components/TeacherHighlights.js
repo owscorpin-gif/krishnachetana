@@ -79,6 +79,7 @@ export default function TeacherHighlights() {
                                     src={formatImageUrl(teacher.image)}
                                     alt={teacher.name}
                                     style={{ width: '100%', height: '100%', objectFit: 'contain' }}
+                                    referrerPolicy="no-referrer"
                                 />
                             </div>
 

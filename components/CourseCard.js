@@ -25,6 +25,7 @@ export default function CourseCard({ course }) {
                     src={formatImageUrl(course.image_url)}
                     alt={course.title}
                     style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                    referrerPolicy="no-referrer"
                     onError={(e) => {
                         e.target.src = DEFAULT_FALLBACK_IMAGE;
                         e.target.style.opacity = "0.7";

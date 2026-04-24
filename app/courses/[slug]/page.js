@@ -6,6 +6,7 @@ import { generateLessonToken } from "@/lib/security";
 import { redirect } from "next/navigation";
 import { formatImageUrl, DEFAULT_FALLBACK_IMAGE } from "@/lib/utils";
 import { enrollInCourseAction } from "@/app/course_actions";
+import FallbackImage from "@/components/FallbackImage";
 
 const LessonLink = ({ lesson, index, course, isEnrolled, isAdmin }) => (
     <Link
@@ -231,14 +232,10 @@ export default async function CourseDetail({ params }) {
                             marginBottom: '1.5rem',
                             backgroundColor: 'var(--background)'
                         }}>
-                            <img 
-                                src={formatImageUrl(course.image_url)} 
+                            <FallbackImage 
+                                src={course.image_url} 
                                 alt={course.title} 
-                                style={{ width: '100%', height: '100%', objectFit: 'cover' }} 
-                                onError={(e) => {
-                                    e.target.src = DEFAULT_FALLBACK_IMAGE;
-                                    e.target.style.opacity = "0.7";
-                                }}
+                                objectFit="cover"
                             />
                         </div>
 

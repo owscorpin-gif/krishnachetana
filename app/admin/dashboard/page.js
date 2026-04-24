@@ -215,6 +215,7 @@ function ImagePreview({ url, label }) {
                     src={formattedUrl} 
                     alt="Preview" 
                     style={{ width: '100%', height: '100%', objectFit: 'cover' }} 
+                    referrerPolicy="no-referrer"
                     onError={() => setHasError(true)}
                 />
                 {hasError && (
@@ -363,6 +364,7 @@ function TeachersSection({ teachers, refresh }) {
                                         src={formatImageUrl(teacher.image)} 
                                         alt={teacher.name} 
                                         style={{ width: '40px', height: '40px', borderRadius: '50%', objectFit: 'cover' }} 
+                                        referrerPolicy="no-referrer"
                                         onError={(e) => {
                                             e.target.src = DEFAULT_FALLBACK_IMAGE;
                                             e.target.style.opacity = "0.7";
@@ -454,6 +456,7 @@ function LibrarySection({ libraryItems, refresh }) {
                                         src={formatImageUrl(item.image_url)} 
                                         alt={item.title} 
                                         style={{ width: '40px', height: '40px', borderRadius: '8px', objectFit: 'cover' }} 
+                                        referrerPolicy="no-referrer"
                                         onError={(e) => {
                                             e.target.src = DEFAULT_FALLBACK_IMAGE;
                                             e.target.style.opacity = "0.7";
@@ -740,6 +743,7 @@ function CoursesSection({ courses, categories, teachers, refresh }) {
                                             src={formatImageUrl(course.image_url)}
                                             alt={course.title}
                                             style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                                            referrerPolicy="no-referrer"
                                             onError={(e) => { e.target.style.display = 'none'; e.target.parentElement.innerHTML = '📚'; }}
                                         />
                                     ) : (

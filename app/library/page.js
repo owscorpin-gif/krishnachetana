@@ -87,7 +87,12 @@ export default function LibraryPage() {
                             flexDirection: 'column'
                         }}>
                             <div style={{ height: '160px', backgroundColor: 'var(--background)' }}>
-                                <img src={formatImageUrl(res.image_url) || 'https://images.unsplash.com/photo-1544178170-c97216335f6a?auto=format&fit=crop&w=400&q=80'} alt={res.title} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                                <img 
+                                    src={formatImageUrl(res.image_url) || 'https://images.unsplash.com/photo-1544178170-c97216335f6a?auto=format&fit=crop&w=400&q=80'} 
+                                    alt={res.title} 
+                                    style={{ width: '100%', height: '100%', objectFit: 'cover' }} 
+                                    referrerPolicy="no-referrer"
+                                />
                             </div>
                             <div style={{ padding: '1.5rem', flexGrow: 1 }}>
                                 <span style={{ fontSize: '0.75rem', fontWeight: '700', color: 'var(--gold)', textTransform: 'uppercase' }}>
