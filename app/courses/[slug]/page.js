@@ -4,7 +4,7 @@ import { Button } from "@/components/Button";
 import Link from "next/link";
 import { generateLessonToken } from "@/lib/security";
 import { redirect } from "next/navigation";
-import { formatImageUrl, DEFAULT_FALLBACK_IMAGE } from "@/lib/utils";
+import { formatImageUrl, DEFAULT_FALLBACK_IMAGE, formatDriveUrl } from "@/lib/utils";
 import { enrollInCourseAction } from "@/app/course_actions";
 import FallbackImage from "@/components/FallbackImage";
 
@@ -41,46 +41,52 @@ export default async function CourseDetail({ params }) {
     const supabase = await createClient();
 
     // 1. Fetch Session & Profile
-    const { data: { user } } = await supabase.auth.getUser();
-
+    let user = null;
     let profile = null;
     let enrollments = [];
-    if (user) {
-        const { data: profileData } = await supabase
-            .from('profiles')
-            .select('role')
-            .eq('id', user.id)
-            .single();
-        profile = profileData;
-
-        const { data: enrollData } = await supabase
-            .from('enrollments')
-            .select('course_id')
-            .eq('user_id', user.id)
-            .eq('status', 'active');
-        enrollments = enrollData || [];
-    }
-
-    const isAdmin = profile?.role === 'admin';
-    const isGuest = !user;
-    const isEnrolledIn = (courseId) => enrollments.some(e => e.course_id === courseId);
-
-    // 2. Fetch Course Data
     let course = null;
+
     try {
-        course = await publicApi.getCourseBySlug(slug);
+        const { data: userData } = await supabase.auth.getUser();
+        user = userData?.user;
+
+        if (user) {
+            const { data: profileData } = await supabase
+                .from('profiles')
+                .select('role')
+                .eq('id', user.id)
+                .single();
+            profile = profileData;
+
+            const { data: enrollData } = await supabase
+                .from('enrollments')
+                .select('course_id')
+                .eq('user_id', user.id)
+                .eq('status', 'active');
+            enrollments = enrollData || [];
+        }
+
+        // 2. Fetch Course Data
+        course = await publicApi.getCourseBySlug(slug, supabase);
     } catch (err) {
-        console.error(err);
+        console.error("CourseDetail Unexpected Error:", err.message || err);
     }
 
     if (!course) {
         return (
             <div className="container" style={{ paddingTop: '150px', textAlign: 'center' }}>
-                <h2>Course not found</h2>
-                <Link href="/courses">Back to courses</Link>
+                <h2 style={{ color: 'var(--maroon)', marginBottom: '1rem' }}>Course Not Found</h2>
+                <p style={{ marginBottom: '2rem', opacity: 0.7 }}>The course you are looking for may have been removed or moved.</p>
+                <Link href="/courses" style={{ color: 'var(--saffron)', fontWeight: '700', textDecoration: 'underline' }}>
+                    Explore Other Courses
+                </Link>
             </div>
         );
     }
+
+    const isAdmin = profile?.role === 'admin';
+    const isGuest = !user;
+    const isEnrolledIn = (courseId) => enrollments.some(e => e.course_id === courseId);
 
     const isEnrolled = isEnrolledIn(course.id);
     const isFree = course.price === "Free" || !course.price || course.price === "0";
@@ -162,7 +168,7 @@ export default async function CourseDetail({ params }) {
                                             </h3>
                                             {book.google_drive_url && (
                                                 <a 
-                                                    href={book.google_drive_url} 
+                                                    href={formatDriveUrl(book.google_drive_url)} 
                                                     target="_blank" 
                                                     rel="noopener noreferrer"
                                                     style={{ fontSize: '0.85rem', color: 'var(--saffron)', fontWeight: '700', textDecoration: 'none' }}

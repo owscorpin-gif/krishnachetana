@@ -97,6 +97,7 @@ export async function deleteCourseAction(courseId) {
 export async function createBookAction(bookData) {
     return performAdminOperation('Book Creation', 'books', 'insert', {
         ...bookData,
+        google_drive_url: bookData.google_drive_url || null,
         order_index: parseInt(bookData.order_index) || 0
     }, true, { title: 'string', course_id: 'string' });
 }

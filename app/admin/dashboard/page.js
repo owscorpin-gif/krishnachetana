@@ -8,7 +8,7 @@ import { Button } from "@/components/Button";
 import SectionHeading from "@/components/SectionHeading";
 import { adminApi } from "@/lib/adminApi";
 import * as securityActions from "@/app/security_actions";
-import { formatImageUrl, DEFAULT_FALLBACK_IMAGE } from "@/lib/utils";
+import { formatImageUrl, DEFAULT_FALLBACK_IMAGE, formatDriveUrl } from "@/lib/utils";
 
 export default function AdminDashboardPage() {
     const { user, isAdmin, isSuperAdmin, adminAccess, isLoading: authLoading } = useAuth();
@@ -848,7 +848,7 @@ function BooksSection({ courses, refresh }) {
                                 />
                             </div>
                             <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem' }}>
-                                <label style={{ fontSize: '0.85rem', fontWeight: '700', opacity: 0.7 }}>Google Drive Link</label>
+                                <label style={{ fontSize: '0.85rem', fontWeight: '700', opacity: 0.7 }}>Google Drive Link (Optional)</label>
                                 <input
                                     placeholder="https://drive.google.com/..."
                                     value={newItem.google_drive_url}
@@ -889,7 +889,7 @@ function BooksSection({ courses, refresh }) {
                                         <td style={{ fontWeight: '700' }}>{book.title}</td>
                                         <td>
                                             {book.google_drive_url ? (
-                                                <a href={book.google_drive_url} target="_blank" rel="noopener noreferrer" style={{ color: 'var(--saffron)', fontSize: '0.8rem' }}>View Link</a>
+                                                <a href={formatDriveUrl(book.google_drive_url)} target="_blank" rel="noopener noreferrer" style={{ color: 'var(--saffron)', fontSize: '0.8rem' }}>View Link</a>
                                             ) : (
                                                 <span style={{ opacity: 0.3 }}>N/A</span>
                                             )}

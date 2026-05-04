@@ -12,73 +12,82 @@ export default async function LessonPage({ params, searchParams }) {
     const supabase = await createClient();
 
     // 1. Fetch Session & Profile
-    const { data: { user } } = await supabase.auth.getUser();
-
+    let user = null;
     let profile = null;
     let enrollments = [];
-    if (user) {
-        const { data: profileData } = await supabase
-            .from('profiles')
-            .select('role')
-            .eq('id', user.id)
-            .single();
-        profile = profileData;
-
-        const { data: enrollData } = await supabase
-            .from('enrollments')
-            .select('course_id')
-            .eq('user_id', user.id)
-            .eq('status', 'active');
-        enrollments = enrollData || [];
-    }
-
-    const isAdmin = profile?.role === 'admin';
-    const isGuest = !user;
-    const isEnrolledIn = (courseId) => enrollments.some(e => e.course_id === courseId);
-
-    // 2. Fetch Lesson Data
     let lessonData = null;
+
     try {
-        lessonData = await publicApi.getLessonByCourseAndLessonSlug(slug, lessonId);
+        const { data: userData } = await supabase.auth.getUser();
+        user = userData?.user;
+
+        if (user) {
+            const { data: profileData } = await supabase
+                .from('profiles')
+                .select('role')
+                .eq('id', user.id)
+                .single();
+            profile = profileData;
+
+            const { data: enrollData } = await supabase
+                .from('enrollments')
+                .select('course_id')
+                .eq('user_id', user.id)
+                .eq('status', 'active');
+            enrollments = enrollData || [];
+        }
+
+        // 2. Fetch Lesson Data
+        lessonData = await publicApi.getLessonByCourseAndLessonSlug(slug, lessonId, supabase);
     } catch (err) {
-        console.error(err);
+        console.error("LessonPage Unexpected Error:", err.message || err);
     }
 
     if (!lessonData || !lessonData.currentLesson) {
         return (
             <div className="container" style={{ paddingTop: '150px', textAlign: 'center' }}>
-                <h2>Lesson not found</h2>
-                <Link href="/courses" style={{ color: 'var(--saffron)' }}>Back to courses</Link>
+                <h2 style={{ color: 'var(--maroon)', marginBottom: '1rem' }}>Lesson Not Found</h2>
+                <p style={{ marginBottom: '2rem', opacity: 0.7 }}>This lesson may have been moved or is no longer available.</p>
+                <Link href="/courses" style={{ color: 'var(--saffron)', fontWeight: '700' }}>
+                    Back to Courses
+                </Link>
             </div>
         );
     }
 
     const { course, lessons, currentLesson } = lessonData;
+
+    const isAdmin = profile?.role === 'admin';
+    const isGuest = !user;
+    const isEnrolledIn = (courseId) => enrollments.some(e => e.course_id === courseId);
     const isEnrolled = isEnrolledIn(course.id);
 
     // 3. SERVER-SIDE PROGRESS & SECURITY
-    // 3a. Fetch all user progress for this course
-    const { data: progressData } = await supabase
-        .from('user_progress')
-        .select('*, lessons!inner(course_id)')
-        .eq('user_id', user.id)
-        .eq('lessons.course_id', course.id);
-
-    const { data: qResults } = await supabase
-        .from('quiz_results')
-        .select('*')
-        .eq('user_id', user.id);
-
-    // Map progress to local object format { [lessonId]: { ... } }
     const initialProgress = {};
-    (progressData || []).forEach(p => {
-        const qr = (qResults || []).find(q => q.lesson_id === p.lesson_id);
-        initialProgress[p.lesson_id] = {
-            ...p,
-            quizPassed: qr?.is_passed || false,
-            score: qr?.score || 0
-        };
-    });
+
+    if (user) {
+        // 3a. Fetch all user progress for this course
+        const { data: progressData } = await supabase
+            .from('user_progress')
+            .select('*, lessons!inner(course_id)')
+            .eq('user_id', user.id)
+            .eq('lessons.course_id', course.id);
+
+        const { data: qResults } = await supabase
+            .from('quiz_results')
+            .select('*')
+            .eq('user_id', user.id);
+
+        // Map progress to local object format { [lessonId]: { ... } }
+        (progressData || []).forEach(p => {
+            const qr = (qResults || []).find(q => q.lesson_id === p.lesson_id);
+            initialProgress[p.lesson_id] = {
+                ...p,
+                quizPassed: qr?.is_passed || false,
+                score: qr?.score || 0
+            };
+        });
+    }
 
     // 3b. SERVER-SIDE PROGRESSION VALIDATION (Anti-Bypass)
     const currentIndex = lessons.findIndex((l) => l.id === lessonId);
