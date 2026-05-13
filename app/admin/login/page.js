@@ -72,6 +72,8 @@ export default function AdminLoginPage() {
 
             if (loginError) {
                 setError(loginError.message || "Invalid email or password.");
+                setRawError(loginError.rawError);
+                setIs2FAInProgress(false);
                 setIsLoading(false);
                 return;
             }
@@ -91,6 +93,7 @@ export default function AdminLoginPage() {
         } catch (err) {
             console.error("handlePasswordLogin error:", err);
             setError("Authentication service unavailable. Please try again later.");
+            setIs2FAInProgress(false);
         } finally {
             setIsLoading(false);
         }

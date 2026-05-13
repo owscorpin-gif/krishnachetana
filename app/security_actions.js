@@ -91,7 +91,7 @@ export async function trackLoginAttempt(email, ipAddress) {
  * Resets login attempts after a successful login.
  */
 export async function resetLoginAttempts(email) {
-    const supabase = await createClient();
+    const supabase = await createAdminClient();
     try {
         await supabase
             .from('login_attempts')
@@ -277,7 +277,7 @@ export async function getActiveSessions(limit = 100) {
  */
 export async function logGeoLogin(userId, ip) {
     try {
-        const supabase = await createClient();
+        const supabase = await createAdminClient();
         // Mock geo lookup - in production replace with real API call
         const location = ip ? `Location for ${ip}` : 'Unknown';
         await supabase.from('security_logs').insert({
@@ -297,25 +297,26 @@ export async function logGeoLogin(userId, ip) {
 /**
  * Detect suspicious behavior based on recent activity.
  */
-export async function detectSuspiciousActivity(userId, ip) {
+export async function detectSuspiciousActivity(email, ip) {
     try {
-        const supabase = await createClient();
+        const supabase = await createAdminClient();
         // Simple heuristic: if IP changes within short time or many failed attempts
         const { data: attempts } = await supabase
             .from('login_attempts')
             .select('*')
-            .eq('email', userId)
+            .eq('email', email)
             .order('last_attempt_at', { ascending: false })
             .limit(5);
+        
         const recentIps = attempts?.map(a => a.ip_address) || [];
-        const ipChanges = recentIps.filter(i => i !== ip).length;
+        const ipChanges = recentIps.filter(i => i && i !== ip).length;
+        
         if (ipChanges > 2) {
             await supabase.from('security_logs').insert({
                 event_type: 'SUSPICIOUS_IP_CHANGE',
                 severity: 'high',
-                user_id: userId,
                 ip_address: ip,
-                metadata: { recentIps }
+                metadata: { email, recentIps }
             });
             return true;
         }

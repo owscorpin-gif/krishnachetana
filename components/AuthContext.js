@@ -126,17 +126,22 @@ export const AuthProvider = ({ children }) => {
                 return { data: null, error };
             }
 
-            // 2. Log geo-location and detect suspicious activity
-            const ip = data.user?.last_sign_in_ip || '';
-            await logGeoLogin(data.user.id, ip);
-            await detectSuspiciousActivity(data.user.id, ip);
+            // 2. Log geo-location and detect suspicious activity (Non-blocking)
+            try {
+                const ip = data.user?.last_sign_in_ip || '';
+                await logGeoLogin(data.user.id, ip);
+                await detectSuspiciousActivity(sEmail, ip);
+                
+                // 3. Clear attempts on success
+                await resetLoginAttempts(sEmail);
+            } catch (secErr) {
+                console.warn("[AUTH] Post-login security logging failed (non-critical):", secErr.message);
+            }
 
-            // 3. Clear attempts on success
-            await resetLoginAttempts(sEmail);
             return { data, error: null };
         } catch (err) {
-            console.error("Auth Exception:", err);
-            return { data: null, error: { message: "Something went wrong. Please try again." } };
+            console.error("Auth Exception in login():", err);
+            return { data: null, error: { message: "Something went wrong. Please try again.", rawError: err } };
         }
     };
 
