@@ -189,7 +189,7 @@ export const AuthProvider = ({ children }) => {
     const sendOtp = async (email) => {
         try {
             const normalizedEmail = normalizeEmail(email);
-            console.log(`[AUTH] Sending OTP to: "${normalizedEmail}" (length: ${normalizedEmail?.length})`);
+            console.log(`[AUTH] Sending OTP to: "${normalizedEmail}"`);
             const { data, error } = await supabase.auth.signInWithOtp({
                 email: normalizedEmail,
                 options: {
@@ -197,10 +197,14 @@ export const AuthProvider = ({ children }) => {
                     shouldCreateUser: false
                 }
             });
-            return { success: !error, error: error?.message };
+            if (error) {
+                console.error("[AUTH] Supabase OTP error:", error);
+                return { success: false, error: error.message, rawError: error };
+            }
+            return { success: true };
         } catch (err) {
-            console.error("OTP Exception:", err);
-            return { success: false, error: "Something went wrong. Please try again." };
+            console.error("[AUTH] OTP Exception:", err);
+            return { success: false, error: "Authentication service error. Please check your connection.", rawError: err };
         }
     };
 

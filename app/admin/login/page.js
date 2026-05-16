@@ -16,18 +16,19 @@ export default function AdminLoginPage() {
     const [isLoading, setIsLoading] = useState(false);
     const [is2FAInProgress, setIs2FAInProgress] = useState(false);
     const [rawError, setRawError] = useState(null);
+    const [isVerified, setIsVerified] = useState(false);
     const { login, sendAdminOtp, verifyAdminOtp, user, isAdmin } = useAuth();
     const router = useRouter();
 
-    // If already an admin, go to dashboard
+    // If already an admin AND verified, go to dashboard
     useEffect(() => {
-        // ONLY redirect if they are fully logged in AND we are not in the middle of a 2FA flow
-        if (user && isAdmin && !is2FAInProgress && step !== 2) {
+        // ONLY redirect if they are fully logged in AND verified
+        if (user && isAdmin && isVerified) {
             if (window.location.pathname !== '/admin/dashboard') {
                 router.push("/admin/dashboard");
             }
         }
-    }, [user, isAdmin, router, step, is2FAInProgress]);
+    }, [user, isAdmin, router, isVerified]);
 
     const handleSendOTP = async (e) => {
         e.preventDefault();
@@ -54,8 +55,7 @@ export default function AdminLoginPage() {
             setRawError(result.rawError);
             setIsLoading(false);
         } else {
-            // Explicitly force the redirect rather than relying on the isolated useEffect
-            router.push('/admin/dashboard');
+            setIsVerified(true);
         }
     };
 
