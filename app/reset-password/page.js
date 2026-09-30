@@ -12,7 +12,7 @@ export default function ResetPasswordPage() {
     const [isLoading, setIsLoading] = useState(false);
     const [message, setMessage] = useState(null);
     const [error, setError] = useState(null);
-    const { changePassword } = useAuth();
+    const { changePassword, profile } = useAuth();
     const router = useRouter();
 
     const handleSubmit = async (e) => {
@@ -29,8 +29,9 @@ export default function ResetPasswordPage() {
         try {
             const result = await changePassword(password);
             if (result.success) {
+                const isAdminUser = profile?.role === 'admin' || profile?.role === 'super_admin';
                 setMessage("Wisdom updated! Your password has been successfully reset. Redirecting to Login...");
-                setTimeout(() => router.push("/login"), 3000);
+                setTimeout(() => router.push(isAdminUser ? "/admin/login" : "/login"), 3000);
             } else {
                 setError(result.error?.message || "Failed to reset password. The link might have expired.");
             }

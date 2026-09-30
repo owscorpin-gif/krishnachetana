@@ -5,6 +5,7 @@ import { useAuth } from "@/components/AuthContext";
 import { Button } from "@/components/Button";
 import { motion, AnimatePresence } from "framer-motion";
 import { useRouter } from "next/navigation";
+import Link from "next/link";
 
 export default function AdminLoginPage() {
     const [email, setEmail] = useState("");
@@ -182,7 +183,10 @@ export default function AdminLoginPage() {
                                     />
                                 </div>
                                 <div style={{ marginBottom: '2rem' }}>
-                                    <label style={{ display: 'block', marginBottom: '0.5rem', fontSize: '0.8rem', textTransform: 'uppercase', letterSpacing: '0.05rem', opacity: 0.7 }}>Password</label>
+                                    <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '0.5rem' }}>
+                                        <label style={{ fontSize: '0.8rem', textTransform: 'uppercase', letterSpacing: '0.05rem', opacity: 0.7 }}>Password</label>
+                                        <Link href="/forgot-password" style={{ fontSize: '0.8rem', color: 'var(--gold)', textDecoration: 'none', opacity: 0.8 }}>Forgot Password?</Link>
+                                    </div>
                                     <input
                                         type="password"
                                         required

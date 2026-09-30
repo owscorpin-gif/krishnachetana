@@ -97,7 +97,9 @@ export const AuthProvider = ({ children }) => {
             setIsLoading(false);
 
             // Protective redirect for specific events
-            if (event === 'SIGNED_OUT') {
+            if (event === 'PASSWORD_RECOVERY') {
+                router.push('/reset-password');
+            } else if (event === 'SIGNED_OUT') {
                 router.push('/');
             }
         });
