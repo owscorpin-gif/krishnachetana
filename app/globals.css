@@ -19,7 +19,7 @@
   --font-serif: 'Playfair Display', serif;
   --font-sans: 'Inter', sans-serif;
 
-  --nav-height: 72px;
+  --nav-height: 150px;
 }
 
 [data-theme='dark'] {
@@ -125,4 +125,14 @@ h6 {
 /* Smooth Transitions */
 .transition-all {
   transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+/* Steady Navigation Bar */
+.steady-navbar {
+  position: fixed !important;
+  top: 0 !important;
+  left: 0 !important;
+  right: 0 !important;
+  width: 100% !important;
+  z-index: 1000 !important;
 }

@@ -18,7 +18,7 @@ export default function UpcomingLivePrograms() {
                 const data = await publicApi.getUpcomingCourses();
                 setEvents(data);
             } catch (err) {
-                console.error("Failed to fetch upcoming programs:", err);
+                console.warn("Could not fetch upcoming programs from database:", err?.message || err);
             } finally {
                 setLoading(false);
             }

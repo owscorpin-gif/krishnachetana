@@ -96,17 +96,20 @@ CREATE POLICY "Admins can manage all certificates" ON certificates
     FOR ALL USING (public.is_admin());
 
 -- 7. Trigger to create profile on signup
+--    SECURITY: Always assigns the default 'student' role regardless of any
+--    `role` field passed in raw_user_meta_data — prevents signup-time escalation.
 CREATE OR REPLACE FUNCTION public.handle_new_user()
 RETURNS TRIGGER AS $$
 BEGIN
   INSERT INTO public.profiles (id, full_name, email, mobile, role)
   VALUES (
-    new.id, 
-    new.raw_user_meta_data->>'full_name', 
+    new.id,
+    new.raw_user_meta_data->>'full_name',
     new.email,
     new.raw_user_meta_data->>'mobile',
-    COALESCE(new.raw_user_meta_data->>'role', 'student')
-  );
+    'student'  -- Always default; metadata role is intentionally ignored.
+  )
+  ON CONFLICT (id) DO NOTHING;
   RETURN NEW;
 END;
 $$ LANGUAGE plpgsql SECURITY DEFINER

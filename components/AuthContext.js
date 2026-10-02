@@ -4,7 +4,7 @@ import React, { createContext, useContext, useState, useEffect, useRef } from "r
 import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabase";
 import { sanitizeInput } from "@/lib/api_security";
-import { trackLoginAttempt, resetLoginAttempts, logGeoLogin, detectSuspiciousActivity, sendSecurityEmail } from "@/app/security_actions";
+import { logClientSecurityEvent } from "@/app/security_actions";
 import { recordSession } from "@/app/session_actions";
 
 const AuthContext = createContext();
@@ -120,22 +120,17 @@ export const AuthProvider = ({ children }) => {
             const { data, error } = await supabase.auth.signInWithPassword({ email: sEmail, password });
 
             if (error) {
-                // Tracking failed attempt
-                const lockStatus = await trackLoginAttempt(sEmail, 'client-side');
-                if (lockStatus.locked) {
-                    return { data: null, error: { message: `Account locked due to too many failed attempts. Try again after ${new Date(lockStatus.unlockAt).toLocaleTimeString()}.` } };
+                try {
+                    await logClientSecurityEvent('CLIENT_AUTH_ERROR', { email: sEmail });
+                } catch (secErr) {
+                    // non-critical
                 }
                 return { data: null, error };
             }
 
-            // 2. Log geo-location and detect suspicious activity (Non-blocking)
+            // 2. Post-login security logging via server-validated action (Non-blocking)
             try {
-                const ip = data.user?.last_sign_in_ip || '';
-                await logGeoLogin(data.user.id, ip);
-                await detectSuspiciousActivity(sEmail, ip);
-                
-                // 3. Clear attempts on success
-                await resetLoginAttempts(sEmail);
+                await logClientSecurityEvent('CLIENT_LOGIN_SUCCESS', { email: sEmail });
             } catch (secErr) {
                 console.warn("[AUTH] Post-login security logging failed (non-critical):", secErr.message);
             }

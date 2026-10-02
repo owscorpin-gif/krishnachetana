@@ -33,7 +33,7 @@ export default function Testimonials() {
             const data = await publicApi.getTestimonials();
             setDbTestimonials(data || []);
         } catch (err) {
-            console.error("Failed to load community stories:", err);
+            console.warn("Could not load community stories from database:", err?.message || err);
         } finally {
             setIsLoading(false);
         }

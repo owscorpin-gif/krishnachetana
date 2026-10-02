@@ -1,4 +1,4 @@
-import { createClient } from "@/lib/supabase/server";
+import { createClient, createAdminClient } from "@/lib/supabase/server";
 import { publicApi } from "@/lib/publicApi";
 import { verifyLessonToken, generateLessonToken } from "@/lib/security";
 import LessonClient from "./LessonClient";
@@ -134,7 +134,40 @@ export default async function LessonPage({ params, searchParams }) {
         );
     }
 
-    // 6. Generate tokens for ALL lessons in the course for the sidebar
+    // 6. Fetch protected lesson fields (youtube_url, quiz) via admin client
+    // after enrollment, preview, and progression checks pass.
+    let protectedFields = {};
+    let quiz = null;
+    try {
+        const adminClient = await createAdminClient();
+        const { data: sensitiveLesson } = await adminClient
+            .from('lessons')
+            .select('youtube_url')
+            .eq('id', lessonId)
+            .single();
+        if (sensitiveLesson) {
+            protectedFields = sensitiveLesson;
+        }
+
+        if (currentLesson.quiz_required) {
+            const { data: quizData } = await adminClient
+                .from('quizzes')
+                .select('id, lesson_id, title, questions, passing_score, is_live, is_active, created_at')
+                .eq('lesson_id', lessonId)
+                .single();
+            quiz = quizData;
+        }
+    } catch (adminErr) {
+        console.error("Error reading protected lesson fields:", adminErr.message || adminErr);
+    }
+
+    const fullCurrentLesson = {
+        ...currentLesson,
+        ...protectedFields,
+        quiz,
+    };
+
+    // 7. Generate tokens for ALL lessons in the course for the sidebar
     const lessonsWithTokens = await Promise.all((lessons || []).map(async (l) => {
         let lToken = null;
         if (user) {
@@ -147,7 +180,7 @@ export default async function LessonPage({ params, searchParams }) {
         <LessonClient
             course={course}
             lessons={lessonsWithTokens}
-            currentLesson={currentLesson}
+            currentLesson={fullCurrentLesson}
             slug={slug}
             lessonId={lessonId}
             isAdmin={isAdmin}

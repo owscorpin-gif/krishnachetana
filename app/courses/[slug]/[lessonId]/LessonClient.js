@@ -65,18 +65,30 @@ export default function LessonClient({
         await updateLessonProgress(lessonId, { isCompleted: true });
     };
 
-    const handleQuizPass = async (score) => {
-        const newProgress = {
-            ...progress,
-            [lessonId]: {
-                ...progress[lessonId],
-                quizPassed: true,
-                isCompleted: true,
-                id: lessonId
-            }
-        };
-        setProgress(newProgress);
-        await saveQuizResult(lessonId, score, true);
+    /**
+     * Called by QuizComponent with the raw array of selected-option indices.
+     * Passes them directly to the server action for server-side grading.
+     * Returns the server's { success, score, isPassed } for the quiz to display.
+     */
+    const handleQuizSubmit = async (selectedAnswers) => {
+        const res = await saveQuizResult(lessonId, selectedAnswers);
+        if (res?.success && res.isPassed) {
+            setProgress((prev) => ({
+                ...prev,
+                [lessonId]: {
+                    ...prev[lessonId],
+                    quizPassed: true,
+                    isCompleted: true,
+                    id: lessonId,
+                },
+            }));
+        }
+        return res; // { success, score, isPassed } — consumed by QuizComponent
+    };
+
+    const handleQuizPass = (score) => {
+        // Progress was already updated optimistically in handleQuizSubmit.
+        // This callback is kept for any parent-level side effects.
     };
 
     if (!isMounted) return null;
@@ -153,7 +165,7 @@ export default function LessonClient({
                                     </div>
 
                                     <div style={{ maxWidth: '700px', margin: '0 auto' }}>
-                                        <QuizComponent quiz={currentLesson.quiz} onPass={handleQuizPass} onFail={() => { }} />
+                                        <QuizComponent quiz={currentLesson.quiz} onSubmit={handleQuizSubmit} onPass={handleQuizPass} onFail={() => { }} />
                                     </div>
                                 </>
                             )}

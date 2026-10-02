@@ -1,5 +1,10 @@
 -- Setup storage bucket for profile avatars
 -- Run this in Supabase SQL Editor
+--
+-- NOTE: The upload and update policies below are BASE policies.
+-- security_hardening.sql (run AFTER this file) will DROP and REPLACE them
+-- with stricter versions that enforce MIME type allowlist (jpg/jpeg/png/webp/gif)
+-- and a 5 MB maximum file size limit.
 
 -- 1. Create the bucket if it doesn't exist
 INSERT INTO storage.buckets (id, name, public)

@@ -1,6 +1,7 @@
 "use server";
 
-import { createClient, createAdminClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/server";
+import { requireAdminOrSuperAdmin } from "@/lib/serverAuth";
 import { sanitizeInput, validateSchema, logSecurityEvent } from "@/lib/api_security";
 
 /**
@@ -10,20 +11,7 @@ import { sanitizeInput, validateSchema, logSecurityEvent } from "@/lib/api_secur
 // --- INTERNAL HELPER FOR ADMIN ACTIONS ---
 async function performAdminOperation(operationName, table, operation, dataOrId, schema = null, validationKeys = null) {
     try {
-        const supabase = await createClient();
-        const { data: { user } } = await supabase.auth.getUser();
-
-        if (!user) throw new Error("Unauthorized: No session found.");
-
-        const { data: profile } = await supabase
-            .from('profiles')
-            .select('role')
-            .eq('id', user.id)
-            .single();
-
-        if (!profile || (profile.role !== 'admin' && profile.role !== 'super_admin')) {
-            throw new Error("Unauthorized: Administrative privileges required.");
-        }
+        await requireAdminOrSuperAdmin();
 
         const adminSupabase = await createAdminClient();
 

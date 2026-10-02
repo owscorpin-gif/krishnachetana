@@ -1,32 +1,46 @@
--- Database Security Hardening (RLS & Least Privilege)
+-- =============================================================================
+-- Krishna Chetana Platform — Core Database Security (RLS & Least Privilege)
+-- =============================================================================
+-- EXECUTION ORDER — run scripts in this sequence:
+--   1. schema.sql                 — base tables
+--   2. student_management.sql     — profiles, enrollments, handle_new_user
+--   3. profile_schema_update.sql  — extra profile columns, updated_at trigger
+--   4. rpc_functions.sql          — security-definer RPCs
+--   5. THIS FILE                  — drops all public-schema policies, recreates
+--   6. storage_policies.sql       — avatar bucket base policies
+--   7. security_hardening.sql     — column grants, role trigger, stricter RLS
+--                                   (run LAST, in staging first)
+-- =============================================================================
 
 -- 0. Ensure Required Extensions
 CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
 CREATE EXTENSION IF NOT EXISTS "pgcrypto";
 
 -- 1. Enable RLS on all tables (Consolidated)
-ALTER TABLE IF EXISTS categories ENABLE ROW LEVEL SECURITY;
-ALTER TABLE IF EXISTS courses ENABLE ROW LEVEL SECURITY;
-ALTER TABLE IF EXISTS lessons ENABLE ROW LEVEL SECURITY;
+ALTER TABLE IF EXISTS categories    ENABLE ROW LEVEL SECURITY;
+ALTER TABLE IF EXISTS courses       ENABLE ROW LEVEL SECURITY;
+ALTER TABLE IF EXISTS books         ENABLE ROW LEVEL SECURITY;
+ALTER TABLE IF EXISTS lessons       ENABLE ROW LEVEL SECURITY;
 ALTER TABLE IF EXISTS user_progress ENABLE ROW LEVEL SECURITY;
-ALTER TABLE IF EXISTS quizzes ENABLE ROW LEVEL SECURITY;
-ALTER TABLE IF EXISTS quiz_results ENABLE ROW LEVEL SECURITY;
-ALTER TABLE IF EXISTS profiles ENABLE ROW LEVEL SECURITY;
-ALTER TABLE IF EXISTS enrollments ENABLE ROW LEVEL SECURITY;
+ALTER TABLE IF EXISTS quizzes       ENABLE ROW LEVEL SECURITY;
+ALTER TABLE IF EXISTS quiz_results  ENABLE ROW LEVEL SECURITY;
+ALTER TABLE IF EXISTS profiles      ENABLE ROW LEVEL SECURITY;
+ALTER TABLE IF EXISTS enrollments   ENABLE ROW LEVEL SECURITY;
 ALTER TABLE IF EXISTS security_logs ENABLE ROW LEVEL SECURITY;
-ALTER TABLE IF EXISTS blocked_ips ENABLE ROW LEVEL SECURITY;
+ALTER TABLE IF EXISTS blocked_ips   ENABLE ROW LEVEL SECURITY;
 ALTER TABLE IF EXISTS login_attempts ENABLE ROW LEVEL SECURITY;
 ALTER TABLE IF EXISTS user_sessions ENABLE ROW LEVEL SECURITY;
-ALTER TABLE IF EXISTS teachers ENABLE ROW LEVEL SECURITY;
+ALTER TABLE IF EXISTS teachers      ENABLE ROW LEVEL SECURITY;
 ALTER TABLE IF EXISTS library_items ENABLE ROW LEVEL SECURITY;
 
--- 2. Clear stale policies to ensure fresh state
-DO $$ 
-DECLARE 
+-- 2. Drop ALL existing public-schema policies for a clean slate.
+--    security_hardening.sql will add the stricter replacements afterwards.
+DO $$
+DECLARE
     r RECORD;
 BEGIN
     FOR r IN (SELECT policyname, tablename FROM pg_policies WHERE schemaname = 'public') LOOP
-        EXECUTE 'DROP POLICY IF EXISTS "' || r.policyname || '" ON "' || r.tablename || '"';
+        EXECUTE 'DROP POLICY IF EXISTS "' || r.policyname || '" ON public."' || r.tablename || '"';
     END LOOP;
 END $$;
 

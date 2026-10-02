@@ -22,7 +22,7 @@ export default function FeaturedCourses() {
             // Show first 3 courses as featured
             setCourses(data.slice(0, 3));
         } catch (err) {
-            console.error("Error loading featured courses:", err);
+            console.warn("Could not load featured courses from database:", err?.message || err);
         } finally {
             setIsLoading(false);
         }

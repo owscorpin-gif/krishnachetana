@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from "react";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
 import { Button } from "./Button";
 import { useTheme } from "./ThemeProvider";
@@ -10,11 +11,32 @@ import { formatImageUrl } from "@/lib/utils";
 import { supabase } from "@/lib/supabase";
 
 export default function Navbar() {
+    const pathname = usePathname();
+    const isHome = pathname === "/";
     const [isScrolled, setIsScrolled] = useState(false);
     const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
     const { theme, toggleTheme } = useTheme();
     const { user, profile, isSuperAdmin, logout, isAdmin } = useAuth();
     const [notificationCount, setNotificationCount] = useState(0);
+
+    // Close mobile menu on route change
+    useEffect(() => {
+        setIsMobileMenuOpen(false);
+    }, [pathname]);
+
+    const fetchNotifications = async () => {
+        try {
+            const { count, error } = await supabase
+                .from('notifications')
+                .select('*', { count: 'exact', head: true })
+                .eq('user_id', user?.id)
+                .eq('is_read', false);
+            
+            if (!error) setNotificationCount(count || 0);
+        } catch (err) {
+            console.error("Error fetching notification count:", err);
+        }
+    };
 
     useEffect(() => {
         if (isAdmin && user) {
@@ -24,20 +46,6 @@ export default function Navbar() {
             return () => clearInterval(interval);
         }
     }, [isAdmin, user]);
-
-    const fetchNotifications = async () => {
-        try {
-            const { count, error } = await supabase
-                .from('notifications')
-                .select('*', { count: 'exact', head: true })
-                .eq('user_id', user.id)
-                .eq('is_read', false);
-            
-            if (!error) setNotificationCount(count || 0);
-        } catch (err) {
-            console.error("Error fetching notification count:", err);
-        }
-    };
 
     const NotificationBadge = () => {
         if (notificationCount === 0) return null;
@@ -62,10 +70,11 @@ export default function Navbar() {
 
     useEffect(() => {
         const handleScroll = () => {
-            setIsScrolled(window.scrollY > 20);
+            setIsScrolled(window.scrollY > 15);
         };
 
-        window.addEventListener("scroll", handleScroll);
+        handleScroll();
+        window.addEventListener("scroll", handleScroll, { passive: true });
         return () => window.removeEventListener("scroll", handleScroll);
     }, []);
 
@@ -79,50 +88,73 @@ export default function Navbar() {
 
     return (
         <nav
-            className={`fixed top-0 left-0 right-0 z-50 transition-all duration-300 ${isScrolled ? "backdrop-blur-md shadow-md py-3" : "bg-transparent py-5"
-                }`}
+            className="steady-navbar"
             style={{
-                backgroundColor: isScrolled ? 'var(--nav-bg, rgba(255, 255, 255, 0.9))' : 'transparent',
-                borderBottom: isScrolled ? '1px solid var(--border)' : 'none'
+                position: 'fixed',
+                top: 0,
+                left: 0,
+                right: 0,
+                width: '100%',
+                zIndex: 1000,
+                height: '150px',
+                display: 'flex',
+                alignItems: 'center',
+                backgroundColor: '#FFFFFF',
+                borderBottom: '1px solid #E8E4DE',
+                boxShadow: isScrolled ? '0 2px 12px rgba(0, 0, 0, 0.06)' : 'none',
+                transition: 'box-shadow 0.3s ease'
             }}
         >
-            <div className="container" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                {/* Left: Logo */}
-                <div style={{ flex: 1, display: 'flex', justifyContent: 'flex-start' }}>
-                    <Link href="/" style={{ textDecoration: 'none', display: 'flex', alignItems: 'center', gap: '0.75rem', zIndex: 100 }}>
+            <div className="container" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', width: '100%', height: '100%' }}>
+                {/* Left: Logo + Two-line Brand Name */}
+                <div style={{ flex: 1, display: 'flex', justifyContent: 'flex-start', alignItems: 'center' }}>
+                    <Link href="/" style={{ textDecoration: 'none', display: 'flex', alignItems: 'center', gap: '0.85rem', zIndex: 100 }}>
                     <img 
                         src="/logo.png" 
                         alt="Krishna Chetana Logo" 
                         style={{ 
-                            height: isScrolled ? '55px' : '150px', 
-                            transition: 'height 0.4s ease-in-out',
+                            height: '140px', 
                             width: 'auto', 
-                            objectFit: 'contain', 
-                            padding: '5px 0' 
+                            objectFit: 'contain',
+                            display: 'block',
+                            borderRadius: '50%'
                         }} 
                     />
-                    <span style={{
-                        fontFamily: 'var(--font-serif)',
-                        fontSize: '1.5rem',
-                        fontWeight: '700',
-                        color: 'var(--foreground)'
-                    }}>
-                        Krishna Chetana
-                    </span>
+                    <div style={{ display: 'flex', flexDirection: 'column', lineHeight: 1.15 }}>
+                        <span style={{
+                            fontFamily: 'var(--font-serif)',
+                            fontSize: '1.35rem',
+                            fontWeight: '700',
+                            color: '#3A3027',
+                            letterSpacing: '0.01em'
+                        }}>
+                            Krishna
+                        </span>
+                        <span style={{
+                            fontFamily: 'var(--font-serif)',
+                            fontSize: '1.35rem',
+                            fontWeight: '700',
+                            color: '#3A3027',
+                            letterSpacing: '0.01em'
+                        }}>
+                            Chetana
+                        </span>
+                    </div>
                     </Link>
                 </div>
 
                 {/* Center: Desktop Links */}
-                <div className="desktop-links" style={{ flex: 2, display: 'flex', justifyContent: 'center', gap: '2.5rem', alignItems: 'center' }}>
+                <div className="desktop-links" style={{ flex: 2, display: 'flex', justifyContent: 'center', gap: '2.2rem', alignItems: 'center' }}>
                     {navLinks.map((link) => (
                         <Link
                             key={link.name}
                             href={link.href}
                             style={{
-                                color: 'var(--foreground)',
+                                color: '#3A3027',
                                 fontWeight: '500',
                                 fontSize: '0.95rem',
-                                opacity: 0.8
+                                opacity: 0.85,
+                                transition: 'opacity 0.2s ease'
                             }}
                             className="hover-opacity"
                         >
@@ -132,27 +164,30 @@ export default function Navbar() {
                 </div>
 
                 {/* Right: Actions & Auth */}
-                <div className="desktop-links" style={{ flex: 1, display: 'flex', justifyContent: 'flex-end', gap: '1.5rem', alignItems: 'center' }}>
+                <div className="desktop-links" style={{ flex: 1, display: 'flex', justifyContent: 'flex-end', gap: '1.25rem', alignItems: 'center' }}>
                     {/* Theme Toggle */}
                     <button
                         onClick={toggleTheme}
+                        aria-label="Toggle Theme"
                         style={{
-                            background: 'none',
-                            border: '1px solid var(--border)',
-                            padding: '8px',
+                            background: 'rgba(0, 0, 0, 0.03)',
+                            border: '1px solid #E8E4DE',
+                            width: '38px',
+                            height: '38px',
                             borderRadius: '50%',
                             cursor: 'pointer',
-                            fontSize: '1.2rem',
+                            fontSize: '1.1rem',
                             display: 'flex',
                             alignItems: 'center',
                             justifyContent: 'center',
-                            color: 'var(--foreground)'
+                            color: '#B8860B',
+                            transition: 'all 0.3s ease'
                         }}
                     >
                         {theme === "light" ? "🌙" : "☀️"}
                     </button>
                     {user ? (
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '1.5rem' }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '1.25rem' }}>
                             {isAdmin && (
                                 <Link
                                     href="/admin/dashboard"
@@ -168,7 +203,8 @@ export default function Navbar() {
                                         borderRadius: '8px',
                                         display: 'flex',
                                         alignItems: 'center',
-                                        gap: '8px'
+                                        gap: '8px',
+                                        backgroundColor: 'transparent'
                                     }}
                                 >
                                     Admin Gateway
@@ -182,7 +218,11 @@ export default function Navbar() {
                                     style={{ width: '32px', height: '32px', borderRadius: '50%', border: '2px solid var(--gold)', backgroundColor: 'var(--ivory)' }}
                                     referrerPolicy="no-referrer"
                                 />
-                                <span style={{ color: 'var(--foreground)', fontSize: '0.9rem', fontWeight: '600' }}>
+                                <span style={{ 
+                                    color: '#3A3027', 
+                                    fontSize: '0.9rem', 
+                                    fontWeight: '600'
+                                }}>
                                     {(profile?.full_name || user.user_metadata?.full_name || user.email || '').split(' ')[0]}
                                 </span>
                             </Link>
@@ -191,10 +231,27 @@ export default function Navbar() {
                             </button>
                         </div>
                     ) : (
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
-                            <Link href="/login" style={{ color: 'var(--foreground)', fontSize: '0.9rem', fontWeight: '500' }}>Sign In</Link>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '1.25rem' }}>
+                            <Link href="/login" style={{ 
+                                color: '#3A3027', 
+                                fontSize: '0.95rem', 
+                                fontWeight: '500'
+                            }}>
+                                Sign In
+                            </Link>
                             <Link href="/signup">
-                                <Button variant="primary" style={{ padding: '0.5rem 1.2rem', fontSize: '0.9rem' }}>
+                                <Button 
+                                    variant="primary" 
+                                    style={{ 
+                                        backgroundColor: '#EFECE6',
+                                        color: '#3A3027',
+                                        padding: '9px 24px', 
+                                        fontSize: '0.92rem',
+                                        fontWeight: '600',
+                                        borderRadius: '9999px',
+                                        border: '1px solid #D9D4CC'
+                                    }}
+                                >
                                     Join Now
                                 </Button>
                             </Link>
@@ -206,9 +263,10 @@ export default function Navbar() {
                 <div className="mobile-only-header" style={{ display: 'none', alignItems: 'center', gap: '1rem' }}>
                     <button
                         onClick={toggleTheme}
+                        aria-label="Toggle Theme"
                         style={{
                             background: 'none',
-                            border: '1px solid var(--border)',
+                            border: '1px solid #E8E4DE',
                             padding: '6px',
                             borderRadius: '50%',
                             cursor: 'pointer',
@@ -216,7 +274,7 @@ export default function Navbar() {
                             display: 'flex',
                             alignItems: 'center',
                             justifyContent: 'center',
-                            color: 'var(--foreground)'
+                            color: '#B8860B'
                         }}
                     >
                         {theme === "light" ? "🌙" : "☀️"}
@@ -225,9 +283,9 @@ export default function Navbar() {
                         style={{ cursor: 'pointer', width: '30px', height: '20px', display: 'flex', flexDirection: 'column', justifyContent: 'space-between', zIndex: 101 }}
                         onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
                     >
-                        <motion.span animate={{ rotate: isMobileMenuOpen ? 45 : 0, y: isMobileMenuOpen ? 9 : 0 }} style={{ height: '2px', backgroundColor: 'var(--foreground)', width: '100%', borderRadius: '2px' }} />
-                        <motion.span animate={{ opacity: isMobileMenuOpen ? 0 : 1 }} style={{ height: '2px', backgroundColor: 'var(--foreground)', width: '100%', borderRadius: '2px' }} />
-                        <motion.span animate={{ rotate: isMobileMenuOpen ? -45 : 0, y: isMobileMenuOpen ? -9 : 0 }} style={{ height: '2px', backgroundColor: 'var(--foreground)', width: '100%', borderRadius: '2px' }} />
+                        <motion.span animate={{ rotate: isMobileMenuOpen ? 45 : 0, y: isMobileMenuOpen ? 9 : 0 }} style={{ height: '2px', backgroundColor: '#3A3027', width: '100%', borderRadius: '2px' }} />
+                        <motion.span animate={{ opacity: isMobileMenuOpen ? 0 : 1 }} style={{ height: '2px', backgroundColor: '#3A3027', width: '100%', borderRadius: '2px' }} />
+                        <motion.span animate={{ rotate: isMobileMenuOpen ? -45 : 0, y: isMobileMenuOpen ? -9 : 0 }} style={{ height: '2px', backgroundColor: '#3A3027', width: '100%', borderRadius: '2px' }} />
                     </div>
                 </div>
             </div>
