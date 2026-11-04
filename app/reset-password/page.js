@@ -43,7 +43,7 @@ export default function ResetPasswordPage() {
     };
 
     return (
-        <main className="section-padding spiritual-gradient" style={{ minHeight: '90vh', display: 'flex', alignItems: 'center' }}>
+        <main className="section-padding spiritual-gradient" style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', paddingTop: 'calc(var(--nav-height) + 2rem)' }}>
             <div className="container" style={{ maxWidth: '450px' }}>
                 <motion.div
                     initial={{ opacity: 0, y: 20 }}

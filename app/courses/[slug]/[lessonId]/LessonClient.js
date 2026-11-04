@@ -101,7 +101,7 @@ export default function LessonClient({
 
     return (
         <main style={{ display: 'flex', minHeight: '100vh', backgroundColor: 'var(--background)' }}>
-            <div style={{ flex: 1, padding: '2rem', maxWidth: '1200px', margin: '0 auto' }}>
+            <div style={{ flex: 1, padding: '2rem', maxWidth: '1200px', margin: '0 auto', paddingTop: 'calc(var(--nav-height) + 1.5rem)' }}>
                 <div style={{ marginBottom: '2rem' }}>
                     <Link href={`/courses/${slug}`} style={{ fontSize: '0.9rem', color: 'var(--saffron)', display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '1rem' }}>
                         ← Back to course overview

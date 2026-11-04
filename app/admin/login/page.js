@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useRef } from "react";
 import { useAuth } from "@/components/AuthContext";
+import { supabase } from "@/lib/supabase";
 import { Button } from "@/components/Button";
 import { motion, AnimatePresence } from "framer-motion";
 import { useRouter } from "next/navigation";
@@ -12,24 +13,21 @@ export default function AdminLoginPage() {
     const [otp, setOtp] = useState("");
     const [password, setPassword] = useState("");
     const [step, setStep] = useState(1); // 1: Email, 2: OTP
-    const [isPasswordMode, setIsPasswordMode] = useState(true); // Default to Password mode due to OTP service issues
+    const [isPasswordMode, setIsPasswordMode] = useState(true); // Default to Password mode
     const [error, setError] = useState("");
     const [isLoading, setIsLoading] = useState(false);
-    const [is2FAInProgress, setIs2FAInProgress] = useState(false);
     const [rawError, setRawError] = useState(null);
-    const [isVerified, setIsVerified] = useState(false);
     const { login, sendAdminOtp, verifyAdminOtp, user, isAdmin } = useAuth();
     const router = useRouter();
 
-    // If already an admin AND verified, go to dashboard
+    // If already an admin, go directly to admin dashboard
     useEffect(() => {
-        // ONLY redirect if they are fully logged in AND verified
-        if (user && isAdmin && isVerified) {
+        if (user && isAdmin) {
             if (window.location.pathname !== '/admin/dashboard') {
                 router.push("/admin/dashboard");
             }
         }
-    }, [user, isAdmin, router, isVerified]);
+    }, [user, isAdmin, router]);
 
     const handleSendOTP = async (e) => {
         e.preventDefault();
@@ -56,7 +54,7 @@ export default function AdminLoginPage() {
             setRawError(result.rawError);
             setIsLoading(false);
         } else {
-            setIsVerified(true);
+            router.push('/admin/dashboard');
         }
     };
 
@@ -64,44 +62,44 @@ export default function AdminLoginPage() {
         e.preventDefault();
         setError("");
         setIsLoading(true);
-        setIs2FAInProgress(true); // GESTURE START: Lock the redirect immediately
 
         try {
             console.log("Starting Admin Password Verification for:", email);
-            // Step 1: Verify Password
             const { data, error: loginError } = await login(email, password);
 
             if (loginError) {
                 setError(loginError.message || "Invalid email or password.");
                 setRawError(loginError.rawError);
-                setIs2FAInProgress(false);
                 setIsLoading(false);
                 return;
             }
 
-            // Step 2: Trigger OTP
-            console.log("Password verified, triggering OTP...");
-            const otpResult = await sendAdminOtp(email);
-            if (otpResult.success) {
-                setIsPasswordMode(false);
-                setStep(2);
-                alert("Credentials verified. An 8-digit code has been sent to your email.");
+            // Credentials verified! Check profile to route directly to appropriate dashboard
+            const { data: profile } = await supabase
+                .from('profiles')
+                .select('role, admin_access')
+                .eq('id', data.user.id)
+                .single();
+
+            const hasAdminAccess = profile?.role === 'admin' || 
+                                   profile?.role === 'super_admin' || 
+                                   (Array.isArray(profile?.admin_access) && profile.admin_access.length > 0);
+
+            if (hasAdminAccess) {
+                router.push("/admin/dashboard");
             } else {
-                setIs2FAInProgress(false); // Unlock redirect so they can see error or retry
-                setError(`Password OK, but OTP failed: ${otpResult.error || "Check your Supabase Auth limits."}`);
-                setRawError(otpResult.rawError);
+                router.push("/dashboard");
             }
         } catch (err) {
             console.error("handlePasswordLogin error:", err);
             setError("Authentication service unavailable. Please try again later.");
-            setIs2FAInProgress(false);
         } finally {
             setIsLoading(false);
         }
     };
 
     return (
-        <main className="section-padding" style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', backgroundColor: '#120D0A' }}>
+        <main className="section-padding" style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', backgroundColor: '#120D0A', paddingTop: 'calc(var(--nav-height) + 2rem)' }}>
             <div className="container" style={{ maxWidth: '400px' }}>
                 <motion.div
                     initial={{ opacity: 0, scale: 0.95 }}
@@ -198,7 +196,7 @@ export default function AdminLoginPage() {
                                     />
                                 </div>
                                 <Button type="submit" variant="primary" style={{ width: '100%', backgroundColor: 'var(--gold)', color: '#120D0A' }} disabled={isLoading}>
-                                    {isLoading ? "Authenticating..." : "Continue to Verification"}
+                                    {isLoading ? "Signing in..." : "Sign In & Enter Dashboard"}
                                 </Button>
                             </motion.form>
                         ) : step === 1 ? (

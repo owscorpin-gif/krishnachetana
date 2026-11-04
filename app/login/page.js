@@ -13,8 +13,23 @@ export default function LoginPage() {
     const [password, setPassword] = useState("");
     const [error, setError] = useState(null);
     const [isLoading, setIsLoading] = useState(false);
-    const { login } = useAuth();
+    const { login, user, isAdmin, isLoading: authLoading } = useAuth();
     const router = useRouter();
+
+    // If user is already authenticated, redirect them directly to their respective dashboard
+    useEffect(() => {
+        if (!authLoading && user) {
+            const params = typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : null;
+            const redirectParam = params?.get('redirect');
+            if (redirectParam && redirectParam.startsWith('/') && !redirectParam.startsWith('//')) {
+                router.push(redirectParam);
+            } else if (isAdmin) {
+                router.push("/admin/dashboard");
+            } else {
+                router.push("/dashboard");
+            }
+        }
+    }, [user, isAdmin, authLoading, router]);
 
     const handleSubmit = async (e) => {
         e.preventDefault();
@@ -22,8 +37,6 @@ export default function LoginPage() {
         setIsLoading(true);
 
         try {
-
-
             const { data, error } = await login(email, password);
             if (error) {
                 setError(error.message);
@@ -31,17 +44,24 @@ export default function LoginPage() {
                 return;
             }
 
-            // Role Check: If user is an Admin, we MUST force them to use the Admin Gateway with OTP.
-            // We fetch the profile immediately to check the role.
+            // Role Check: Admin goes directly to Admin Dashboard; User goes directly to User Dashboard
             const { data: profile } = await supabase.from('profiles').select('role').eq('id', data.user.id).single();
             
+            const params = typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : null;
+            const redirectParam = params?.get('redirect');
+
             if (profile?.role === 'admin' || profile?.role === 'super_admin') {
-                // Log them out and redirect to admin login
-                await supabase.auth.signOut();
-                setError("Administrative account detected. Please use the Admin Portal for mandatory 2FA verification.");
-                setTimeout(() => router.push("/admin/login"), 3000);
+                if (redirectParam && redirectParam.startsWith('/') && !redirectParam.startsWith('//')) {
+                    router.push(redirectParam);
+                } else {
+                    router.push("/admin/dashboard");
+                }
             } else {
-                router.push("/dashboard");
+                if (redirectParam && redirectParam.startsWith('/') && !redirectParam.startsWith('//') && !redirectParam.startsWith('/admin')) {
+                    router.push(redirectParam);
+                } else {
+                    router.push("/dashboard");
+                }
             }
         } catch (err) {
             setError(err.message || "Failed to sign in. Please check your credentials.");
@@ -51,7 +71,7 @@ export default function LoginPage() {
     };
 
     return (
-        <main className="section-padding spiritual-gradient" style={{ minHeight: '90vh', display: 'flex', alignItems: 'center' }}>
+        <main className="section-padding spiritual-gradient" style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', paddingTop: 'calc(var(--nav-height) + 2rem)' }}>
             <div className="container" style={{ maxWidth: '450px' }}>
                 <motion.div
                     initial={{ opacity: 0, y: 20 }}

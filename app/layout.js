@@ -46,12 +46,15 @@ export const metadata = {
     description: "Modern Spiritual Learning Platform for Vedic Wisdom & Conscious Living",
   },
   manifest: "/manifest.json",
-  themeColor: "#8B2E15",
   appleWebApp: {
     title: "Krishna Chetana",
     statusBarStyle: "black-translucent",
     startupImage: ["/logo.png"]
   }
+};
+
+export const viewport = {
+  themeColor: "#8B2E15"
 };
 
 export default function RootLayout({ children }) {

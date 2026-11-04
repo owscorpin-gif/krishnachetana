@@ -1,12 +1,13 @@
 "use client";
 
-export default function SectionHeading({ title, subtitle, centered = true }) {
+export default function SectionHeading({ title, subtitle, centered = true, style = {} }) {
     return (
         <div style={{
             textAlign: centered ? 'center' : 'left',
-            marginBottom: '3rem',
+            marginBottom: '2.5rem',
             maxWidth: centered ? '700px' : '100%',
-            margin: centered ? '0 auto 3rem auto' : '0 0 3rem 0'
+            margin: centered ? '0 auto 2.5rem auto' : '0 0 2rem 0',
+            ...style
         }}>
             <span style={{
                 color: 'var(--saffron)',

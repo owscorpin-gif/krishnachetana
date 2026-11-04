@@ -64,7 +64,7 @@ export async function recordSession(userIdOrSessionId, sessionIdParam, deviceInf
                 .from('user_sessions')
                 .select('*', { count: 'exact', head: true })
                 .eq('user_id', verifiedUserId)
-                .or(`device_fingerprint.eq.${fingerprint},device_info.eq.${safeDeviceInfo}`);
+                .or(`device_fingerprint.eq.${fingerprint},user_agent.eq.${safeDeviceInfo}`);
             
             isNewDevice = historicalCount === 0;
         } catch {
@@ -72,7 +72,7 @@ export async function recordSession(userIdOrSessionId, sessionIdParam, deviceInf
                 .from('user_sessions')
                 .select('*', { count: 'exact', head: true })
                 .eq('user_id', verifiedUserId)
-                .eq('device_info', safeDeviceInfo);
+                .eq('user_agent', safeDeviceInfo);
             
             isNewDevice = fallbackCount === 0;
         }
@@ -112,27 +112,43 @@ export async function recordSession(userIdOrSessionId, sessionIdParam, deviceInf
         const sessionData = {
             user_id: verifiedUserId,
             session_id: sessionId,
-            device_info: safeDeviceInfo,
+            user_agent: safeDeviceInfo,
             ip_address: verifiedIp,
             is_revoked: false,
             last_active_at: new Date().toISOString()
         };
 
         try {
-            const { error: insertError } = await supabase
+            // Check if this session already exists to avoid ON CONFLICT constraint requirement (42P10)
+            const { data: existingSession } = await supabase
                 .from('user_sessions')
-                .upsert({ ...sessionData, device_fingerprint: fingerprint }, { onConflict: 'session_id' });
-            
-            if (insertError) throw insertError;
-        } catch (err) {
-            if (err.code === 'PGRST204') {
-                const { error: fallbackError } = await supabase
+                .select('id')
+                .eq('session_id', sessionId)
+                .maybeSingle();
+
+            if (existingSession?.id) {
+                const { error: updateError } = await supabase
                     .from('user_sessions')
-                    .upsert(sessionData, { onConflict: 'session_id' });
-                if (fallbackError) throw fallbackError;
+                    .update({ ...sessionData, device_fingerprint: fingerprint })
+                    .eq('id', existingSession.id);
+                if (updateError) {
+                    await supabase
+                        .from('user_sessions')
+                        .update(sessionData)
+                        .eq('id', existingSession.id);
+                }
             } else {
-                throw err;
+                const { error: insertError } = await supabase
+                    .from('user_sessions')
+                    .insert({ ...sessionData, device_fingerprint: fingerprint });
+                if (insertError) {
+                    await supabase
+                        .from('user_sessions')
+                        .insert(sessionData);
+                }
             }
+        } catch (err) {
+            console.warn("Session tracking non-fatal warning:", err?.message || err);
         }
 
         return { success: true };

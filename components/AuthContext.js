@@ -76,18 +76,21 @@ export const AuthProvider = ({ children }) => {
 
                 // Record session for account sharing prevention
                 if (event === 'SIGNED_IN' && session) {
-                    let sid = document.cookie.split('; ').find(row => row.startsWith('kc_session_id='))?.split('=')[1];
-                    if (!sid) {
+                    let sid = typeof document !== 'undefined' ? document.cookie.split('; ').find(row => row.startsWith('kc_session_id='))?.split('=')[1] : null;
+                    if (!sid && typeof crypto !== 'undefined') {
                         sid = crypto.randomUUID();
-                        document.cookie = `kc_session_id=${sid}; path=/; max-age=${60 * 60 * 24 * 30}; SameSite=Lax; Secure`;
+                        const isSecure = typeof window !== 'undefined' && window.location.protocol === 'https:';
+                        document.cookie = `kc_session_id=${sid}; path=/; max-age=${60 * 60 * 24 * 30}; SameSite=Lax${isSecure ? '; Secure' : ''}`;
                     }
 
-                    await recordSession(
-                        currentUser.id,
-                        sid,
-                        navigator.userAgent,
-                        'client-side'
-                    );
+                    if (sid) {
+                        await recordSession(
+                            currentUser.id,
+                            sid,
+                            navigator.userAgent,
+                            'client-side'
+                        );
+                    }
                 }
             } else {
                 setProfile(null);
@@ -128,7 +131,34 @@ export const AuthProvider = ({ children }) => {
                 return { data: null, error };
             }
 
-            // 2. Post-login security logging via server-validated action (Non-blocking)
+            // 2. Establish session ID and record session proactively
+            if (data?.user) {
+                setUser(data.user);
+                let sid = typeof document !== 'undefined' ? document.cookie.split('; ').find(row => row.startsWith('kc_session_id='))?.split('=')[1] : null;
+                if (!sid && typeof crypto !== 'undefined') {
+                    sid = crypto.randomUUID();
+                    const isSecure = typeof window !== 'undefined' && window.location.protocol === 'https:';
+                    document.cookie = `kc_session_id=${sid}; path=/; max-age=${60 * 60 * 24 * 30}; SameSite=Lax${isSecure ? '; Secure' : ''}`;
+                }
+
+                if (sid) {
+                    try {
+                        await recordSession(
+                            data.user.id,
+                            sid,
+                            typeof navigator !== 'undefined' ? navigator.userAgent : 'client-login',
+                            'client-side'
+                        );
+                    } catch (secErr) {
+                        console.warn("[AUTH] Session record error during login:", secErr);
+                    }
+                }
+
+                // Immediately sync profile so role-based redirects are instant
+                await fetchProfileData(data.user.id, true);
+            }
+
+            // 3. Post-login security logging via server-validated action (Non-blocking)
             try {
                 await logClientSecurityEvent('CLIENT_LOGIN_SUCCESS', { email: sEmail });
             } catch (secErr) {
@@ -287,7 +317,7 @@ export const AuthProvider = ({ children }) => {
         isGuest: !user,
         isFreeUser: !!user && enrollments.length === 0 && profile?.role !== 'admin' && profile?.role !== 'super_admin',
         isPaidUser: !!user && enrollments.length > 0 && profile?.role !== 'admin' && profile?.role !== 'super_admin',
-        isAdmin: profile?.role === 'admin' || profile?.role === 'super_admin',
+        isAdmin: profile?.role === 'admin' || profile?.role === 'super_admin' || (Array.isArray(profile?.admin_access) && profile.admin_access.length > 0),
         isSuperAdmin: profile?.role === 'super_admin',
         adminAccess: profile?.admin_access || []
     };

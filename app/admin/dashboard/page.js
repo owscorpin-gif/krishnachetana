@@ -119,7 +119,7 @@ export default function AdminDashboardPage() {
     });
 
     return (
-        <main className="section-padding" style={{ minHeight: '100vh', paddingTop: '120px', backgroundColor: 'var(--background)' }}>
+        <main className="section-padding" style={{ minHeight: '100vh', paddingTop: 'calc(var(--nav-height, 150px) + 2rem)', backgroundColor: 'var(--background)' }}>
             <div className="container">
                 <header style={{ marginBottom: '3rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                     <div>

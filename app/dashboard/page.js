@@ -152,42 +152,64 @@ export default function DashboardPage() {
     const userPhoto = photoPreview || profile?.avatar_url || `https://api.dicebear.com/7.x/avataaars/svg?seed=${user.email}`;
 
     return (
-        <main className="section-padding spiritual-gradient" style={{ minHeight: '100vh', paddingTop: '120px' }}>
+        <main className="section-padding spiritual-gradient" style={{ minHeight: '100vh', paddingTop: 'calc(var(--nav-height, 150px) + 2rem)', paddingBottom: '5rem' }}>
             <div className="container">
-                <header style={{ marginBottom: '3rem', borderBottom: '1px solid var(--border)', paddingBottom: '2rem' }}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', gap: '2rem', flexWrap: 'wrap' }}>
+                <header style={{ marginBottom: '2.5rem', borderBottom: '1px solid var(--border)', paddingBottom: '2rem' }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '2rem', flexWrap: 'wrap' }}>
                         <div style={{ display: 'flex', alignItems: 'center', gap: '1.5rem' }}>
-                            <div style={{ position: 'relative' }}>
+                            <div style={{ position: 'relative', flexShrink: 0 }}>
                                 <img 
                                     src={userPhoto} 
                                     alt="" 
-                                    style={{ width: '80px', height: '80px', borderRadius: '50%', border: '3px solid var(--saffron)', objectFit: 'cover', backgroundColor: 'var(--card-bg)' }} 
+                                    style={{ width: '85px', height: '85px', borderRadius: '50%', border: '3px solid var(--saffron)', objectFit: 'cover', backgroundColor: 'var(--card-bg)' }} 
                                     referrerPolicy="no-referrer"
                                 />
-                                <div style={{ position: 'absolute', bottom: 0, right: 0, width: '20px', height: '20px', borderRadius: '50%', backgroundColor: '#10b981', border: '2px solid white' }}></div>
+                                <div style={{ position: 'absolute', bottom: 2, right: 2, width: '18px', height: '18px', borderRadius: '50%', backgroundColor: '#10b981', border: '2px solid white' }}></div>
                             </div>
                             <div>
-                                <h1 style={{ fontSize: '2.2rem', color: 'var(--maroon)', marginBottom: '0.2rem' }}>
-                                    Namaste, {profile?.full_name?.split(' ')[0] || user.email?.split('@')[0] || "Seeker"}
+                                <h1 style={{ fontSize: '2.3rem', color: 'var(--foreground)', marginBottom: '0.2rem', fontWeight: '700' }}>
+                                    Namaste, <span style={{ color: 'var(--maroon)' }}>{profile?.initiation_name || profile?.full_name?.split(' ')[0] || user.email?.split('@')[0] || "Seeker"}</span>
                                 </h1>
                                 <p style={{ color: 'var(--sandalwood)', fontSize: '1rem', fontWeight: '500' }}>Your path to enlightenment continues.</p>
                             </div>
                         </div>
-                        <div style={{ display: 'flex', gap: '1rem' }}>
-                            <Button 
-                                variant={activeTab === 'courses' ? 'primary' : 'ghost'} 
+                        <div style={{ display: 'flex', gap: '0.6rem', backgroundColor: 'var(--card-bg)', padding: '5px', borderRadius: '16px', border: '1px solid var(--border)' }}>
+                            <button 
+                                type="button"
                                 onClick={() => setActiveTab('courses')}
-                                style={{ borderRadius: '12px' }}
+                                style={{ 
+                                    padding: '10px 22px', 
+                                    borderRadius: '12px', 
+                                    fontWeight: '700', 
+                                    fontSize: '0.95rem',
+                                    cursor: 'pointer',
+                                    transition: 'all 0.2s ease',
+                                    border: 'none',
+                                    backgroundColor: activeTab === 'courses' ? 'var(--saffron)' : 'transparent',
+                                    color: activeTab === 'courses' ? '#FFFFFF' : 'var(--foreground)',
+                                    boxShadow: activeTab === 'courses' ? '0 4px 14px rgba(249, 164, 101, 0.35)' : 'none'
+                                }}
                             >
                                 🧘 My Journeys
-                            </Button>
-                            <Button 
-                                variant={activeTab === 'profile' ? 'primary' : 'ghost'} 
+                            </button>
+                            <button 
+                                type="button"
                                 onClick={() => setActiveTab('profile')}
-                                style={{ borderRadius: '12px' }}
+                                style={{ 
+                                    padding: '10px 22px', 
+                                    borderRadius: '12px', 
+                                    fontWeight: '700', 
+                                    fontSize: '0.95rem',
+                                    cursor: 'pointer',
+                                    transition: 'all 0.2s ease',
+                                    border: 'none',
+                                    backgroundColor: activeTab === 'profile' ? 'var(--saffron)' : 'transparent',
+                                    color: activeTab === 'profile' ? '#FFFFFF' : 'var(--foreground)',
+                                    boxShadow: activeTab === 'profile' ? '0 4px 14px rgba(249, 164, 101, 0.35)' : 'none'
+                                }}
                             >
                                 🕉️ Profile Settings
-                            </Button>
+                            </button>
                         </div>
                     </div>
                 </header>
@@ -199,26 +221,29 @@ export default function DashboardPage() {
                             initial={{ opacity: 0, y: 20 }}
                             animate={{ opacity: 1, y: 0 }}
                             exit={{ opacity: 0, y: -20 }}
-                            style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 2fr) minmax(0, 1fr)', gap: '3rem' }}
+                            className="dashboard-grid"
+                            style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1.8fr) minmax(320px, 1.2fr)', gap: '2.5rem', alignItems: 'start' }}
                         >
                             {/* ENROLLED JOURNEYS */}
                             <div>
-                                <SectionHeading title="Active Sacred Journeys" centered={false} />
-                                <div style={{ display: 'grid', gap: '1.5rem', marginTop: '2rem' }}>
+                                <SectionHeading title="Active Sacred Journeys" centered={false} style={{ margin: '0 0 1.5rem 0' }} />
+                                <div style={{ display: 'grid', gap: '1.5rem' }}>
                                     {loadingData && enrollments.length === 0 ? (
-                                        <p>Seeking enrollments...</p>
+                                        <div style={{ padding: '3rem', textAlign: 'center', backgroundColor: 'var(--card-bg)', borderRadius: '24px', border: '1px solid var(--border)' }}>
+                                            <p style={{ color: 'var(--sandalwood)' }}>Seeking enrollments...</p>
+                                        </div>
                                     ) : enrollments.length > 0 ? (
                                         enrollments.map(item => (
                                             <motion.div
                                                 key={item.id}
-                                                whileHover={{ scale: 1.01, boxShadow: '0 10px 30px rgba(0,0,0,0.1)' }}
-                                                className="glassmorphism"
+                                                whileHover={{ scale: 1.01, boxShadow: '0 10px 30px rgba(0,0,0,0.08)' }}
                                                 style={{
                                                     padding: '1.5rem',
                                                     borderRadius: '24px',
                                                     display: 'flex',
                                                     gap: '1.5rem',
                                                     alignItems: 'center',
+                                                    backgroundColor: 'var(--card-bg)',
                                                     border: '1px solid var(--border)',
                                                     flexWrap: 'wrap'
                                                 }}
@@ -230,32 +255,46 @@ export default function DashboardPage() {
                                                     referrerPolicy="no-referrer"
                                                 />
                                                 <div style={{ flex: 1, minWidth: '200px' }}>
-                                                    <h3 style={{ fontSize: '1.3rem', marginBottom: '0.4rem', color: 'var(--maroon)' }}>{item.courses.title}</h3>
-                                                    <p style={{ fontSize: '0.9rem', opacity: 0.7, marginBottom: '1rem' }}>Enrolled on {new Date(item.enrolled_at).toLocaleDateString()}</p>
+                                                    <h3 style={{ fontSize: '1.3rem', marginBottom: '0.4rem', color: 'var(--foreground)', fontWeight: '700' }}>{item.courses.title}</h3>
+                                                    <p style={{ fontSize: '0.9rem', color: 'var(--sandalwood)', marginBottom: '1rem' }}>Enrolled on {new Date(item.enrolled_at).toLocaleDateString()}</p>
                                                     <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
                                                         <span style={{ 
                                                             padding: '4px 12px', 
                                                             borderRadius: '20px', 
                                                             fontSize: '0.75rem', 
                                                             fontWeight: '700', 
-                                                            backgroundColor: item.status === 'active' ? 'rgba(212, 168, 67, 0.1)' : '#ecfdf5',
+                                                            backgroundColor: item.status === 'active' ? 'rgba(212, 168, 67, 0.15)' : '#ecfdf5',
                                                             color: item.status === 'active' ? 'var(--saffron)' : '#10b981',
                                                             border: '1px solid currentColor'
                                                         }}>
                                                             {item.status.toUpperCase()}
                                                         </span>
                                                         <Link href={`/courses/${item.courses.slug}`}>
-                                                            <span style={{ fontSize: '0.9rem', color: 'var(--maroon)', fontWeight: '600', textDecoration: 'underline' }}>Enter Dhama</span>
+                                                            <span style={{ fontSize: '0.9rem', color: 'var(--saffron)', fontWeight: '600', textDecoration: 'underline' }}>Enter Dhama</span>
                                                         </Link>
                                                     </div>
                                                 </div>
                                             </motion.div>
                                         ))
                                     ) : (
-                                        <div style={{ padding: '4rem', textAlign: 'center', border: '2px dashed var(--border)', borderRadius: '24px' }}>
-                                            <p style={{ opacity: 0.6, fontSize: '1.1rem', marginBottom: '1.5rem' }}>Your journey has not yet begun on this path.</p>
+                                        <div style={{ 
+                                            padding: '3.5rem 2rem', 
+                                            textAlign: 'center', 
+                                            border: '1.5px dashed var(--border)', 
+                                            borderRadius: '24px',
+                                            backgroundColor: 'var(--card-bg)'
+                                        }}>
+                                            <div style={{ fontSize: '3rem', marginBottom: '1rem' }}>📿</div>
+                                            <h3 style={{ fontSize: '1.35rem', color: 'var(--foreground)', marginBottom: '0.5rem', fontWeight: '700' }}>
+                                                No Active Journeys Yet
+                                            </h3>
+                                            <p style={{ color: 'var(--sandalwood)', fontSize: '0.95rem', maxWidth: '380px', margin: '0 auto 1.8rem auto', lineHeight: 1.6 }}>
+                                                Begin your spiritual path by enrolling in sacred courses and guided wisdom journeys.
+                                            </p>
                                             <Link href="/courses">
-                                                <Button variant="primary">Explore Sacred Courses</Button>
+                                                <Button variant="primary" style={{ padding: '12px 28px' }}>
+                                                    Explore Sacred Courses
+                                                </Button>
                                             </Link>
                                         </div>
                                     )}
@@ -264,62 +303,81 @@ export default function DashboardPage() {
 
                             {/* SPIRITUAL IDENTITY CARD */}
                             <aside>
+                                <SectionHeading title="Spiritual Identity" centered={false} style={{ margin: '0 0 1.5rem 0' }} />
                                 <motion.div 
                                     key={refreshTrigger}
-                                    whileHover={{ y: -5 }}
-                                    className="glassmorphism identity-card"
+                                    whileHover={{ y: -4 }}
+                                    className="identity-card"
                                     style={{ 
-                                        padding: '2.5rem', 
-                                        borderRadius: '32px', 
-                                        border: '2px solid var(--saffron)',
-                                        background: 'linear-gradient(135deg, rgba(255,255,255,0.95), rgba(212,168,67,0.05))',
+                                        padding: '2.2rem', 
+                                        borderRadius: '28px', 
+                                        border: '1.5px solid var(--border)',
+                                        backgroundColor: 'var(--card-bg)',
+                                        boxShadow: '0 16px 40px rgba(0,0,0,0.06)',
                                         position: 'relative',
                                         overflow: 'hidden'
                                     }}
                                 >
-                                    <div style={{ position: 'absolute', top: '-20px', right: '-20px', opacity: 0.05, fontSize: '8rem' }}>🕉️</div>
+                                    <div style={{ position: 'absolute', top: '-15px', right: '-15px', opacity: 0.05, fontSize: '7rem', pointerEvents: 'none' }}>🕉️</div>
                                     
-                                    <div style={{ textAlign: 'center', marginBottom: '2rem' }}>
-                                        <img 
-                                            src={userPhoto} 
-                                            alt="" 
-                                            style={{ width: '120px', height: '120px', borderRadius: '50%', border: '4px solid var(--saffron)', marginBottom: '1rem', objectFit: 'cover' }} 
-                                            referrerPolicy="no-referrer"
-                                        />
-                                        <h3 style={{ color: 'var(--maroon)', fontSize: '1.4rem', marginBottom: '0.5rem' }}>
+                                    <div style={{ textAlign: 'center', marginBottom: '1.8rem' }}>
+                                        <div style={{ position: 'relative', display: 'inline-block', marginBottom: '1rem' }}>
+                                            <img 
+                                                src={userPhoto} 
+                                                alt="" 
+                                                style={{ width: '110px', height: '110px', borderRadius: '50%', border: '3px solid var(--saffron)', objectFit: 'cover', display: 'block', backgroundColor: 'var(--background)' }} 
+                                                referrerPolicy="no-referrer"
+                                            />
+                                        </div>
+                                        <h3 style={{ color: 'var(--foreground)', fontSize: '1.4rem', fontWeight: '700', marginBottom: '0.3rem' }}>
                                             {profile?.initiation_name || profile?.full_name || "Seeker"}
                                         </h3>
-                                        {profile?.initiation_name && <p style={{ fontSize: '0.85rem', opacity: 0.6, marginTop: '-0.3rem' }}>({profile.full_name})</p>}
-                                        <span style={{ fontSize: '0.75rem', fontWeight: '800', textTransform: 'uppercase', letterSpacing: '0.1rem', color: 'var(--saffron)', border: '1px solid var(--saffron)', padding: '4px 12px', borderRadius: '20px' }}>
+                                        {profile?.initiation_name && profile?.full_name && (
+                                            <p style={{ fontSize: '0.85rem', color: 'var(--sandalwood)', marginTop: '-0.1rem', marginBottom: '0.6rem' }}>
+                                                ({profile.full_name})
+                                            </p>
+                                        )}
+                                        <span style={{ 
+                                            fontSize: '0.72rem', 
+                                            fontWeight: '800', 
+                                            textTransform: 'uppercase', 
+                                            letterSpacing: '0.1rem', 
+                                            color: 'var(--saffron)', 
+                                            backgroundColor: 'rgba(249, 164, 101, 0.12)', 
+                                            border: '1px solid var(--saffron)', 
+                                            padding: '4px 14px', 
+                                            borderRadius: '20px',
+                                            display: 'inline-block'
+                                        }}>
                                             Validated Student
                                         </span>
                                     </div>
 
-                                    <div style={{ display: 'flex', flexDirection: 'column', gap: '1.2rem' }}>
+                                    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
                                         <div style={detailRowStyle}>
                                             <span style={detailLabelStyle}>Spiritual Master</span>
                                             <span style={detailValueStyle}>{profile?.spiritual_master || "Yet to be guided"}</span>
                                         </div>
                                         <div style={detailRowStyle}>
-                                            <span style={detailLabelStyle}>Temple</span>
+                                            <span style={detailLabelStyle}>Temple Association</span>
                                             <span style={detailValueStyle}>{profile?.temple_association || "Universal Dweller"}</span>
                                         </div>
                                         <div style={detailRowStyle}>
-                                            <span style={detailLabelStyle}>Profession</span>
+                                            <span style={detailLabelStyle}>Current Profession</span>
                                             <span style={detailValueStyle}>{profile?.profession || "Life Long Learner"}</span>
                                         </div>
                                         <div style={detailRowStyle}>
                                             <span style={detailLabelStyle}>Location</span>
                                             <span style={detailValueStyle}>
-                                                {profile?.city && `${profile.city}, `}
-                                                {profile?.state && `${profile.state}, `}
-                                                {profile?.country || "Earth"} 
+                                                {[profile?.city, profile?.state, profile?.country || "Earth"].filter(Boolean).join(', ')}
                                                 {profile?.pin_code && ` (${profile.pin_code})`}
                                             </span>
                                         </div>
                                         <div style={detailRowStyle}>
-                                            <span style={detailLabelStyle}>Communication</span>
-                                            <span style={detailValueStyle}>{profile?.mobile || "No Mobile"} • {user.email}</span>
+                                            <span style={detailLabelStyle}>Contact</span>
+                                            <span style={detailValueStyle}>
+                                                {profile?.mobile ? `${profile.mobile} • ` : ''}{user.email}
+                                            </span>
                                         </div>
                                         {profile?.qualification && (
                                             <div style={detailRowStyle}>
@@ -330,27 +388,23 @@ export default function DashboardPage() {
                                         {profile?.address && (
                                             <div style={detailRowStyle}>
                                                 <span style={detailLabelStyle}>Sacred Residence</span>
-                                                <span style={{ ...detailValueStyle, fontSize: '0.85rem', fontWeight: '400', opacity: 0.8 }}>{profile.address}</span>
+                                                <span style={{ ...detailValueStyle, fontSize: '0.85rem', fontWeight: '400', opacity: 0.85 }}>{profile.address}</span>
                                             </div>
                                         )}
-                                        
                                         {(profile?.father_name || profile?.mother_name) && (
-                                            <div style={{ borderTop: '1px solid var(--border)', paddingTop: '1rem', marginTop: '0.5rem' }}>
-                                                <div style={detailRowStyle}>
-                                                    <span style={detailLabelStyle}>Lineage</span>
-                                                    <span style={detailValueStyle}>{profile?.father_name}{profile?.father_name && ' & '}{profile?.mother_name}</span>
-                                                </div>
+                                            <div style={detailRowStyle}>
+                                                <span style={detailLabelStyle}>Lineage</span>
+                                                <span style={detailValueStyle}>
+                                                    {[profile?.father_name, profile?.mother_name].filter(Boolean).join(' & ')}
+                                                </span>
                                             </div>
                                         )}
                                     </div>
 
-                                    {/* Debug Data Visibility (Can be hidden later) */}
-                                    <div style={{ marginTop: '1rem', borderTop: '1px dashed var(--border)', paddingTop: '1rem', fontSize: '0.6rem', opacity: 0.3 }}>
-                                        Check raw: {Object.keys(profile || {}).filter(k => profile[k] && typeof profile[k] !== 'object').join(', ')}
-                                    </div>
-
-                                    <div style={{ marginTop: '2.5rem', textAlign: 'center' }}>
-                                        <p style={{ fontSize: '0.8rem', fontStyle: 'italic', opacity: 0.6 }}>&quot;The path of knowledge is the path of peace.&quot;</p>
+                                    <div style={{ marginTop: '2rem', textAlign: 'center', borderTop: '1px solid var(--border)', paddingTop: '1.2rem' }}>
+                                        <p style={{ fontSize: '0.85rem', fontStyle: 'italic', color: 'var(--sandalwood)' }}>
+                                            &quot;The path of knowledge is the path of peace.&quot;
+                                        </p>
                                     </div>
                                 </motion.div>
                             </aside>
@@ -363,12 +417,12 @@ export default function DashboardPage() {
                             exit={{ opacity: 0, y: -20 }}
                             style={{ maxWidth: '1000px', margin: '0 auto' }}
                         >
-                            <div className="glassmorphism" style={{ padding: '3rem', borderRadius: '32px', border: '1px solid var(--border)' }}>
+                            <div style={{ padding: '3rem', borderRadius: '32px', border: '1px solid var(--border)', backgroundColor: 'var(--card-bg)', boxShadow: '0 16px 40px rgba(0,0,0,0.06)' }}>
                                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '2rem' }}>
                                     <SectionHeading title="Identity Management" subtitle="Refine your sacred data and portrait" centered={false} />
                                     
                                     {/* Photo Upload Section */}
-                                    <div style={{ textAlign: 'center', backgroundColor: 'rgba(0,0,0,0.02)', padding: '1.5rem', borderRadius: '24px', border: '1px dashed var(--border)', minWidth: '250px' }}>
+                                    <div style={{ textAlign: 'center', backgroundColor: 'var(--background)', padding: '1.5rem', borderRadius: '24px', border: '1px dashed var(--border)', minWidth: '240px' }}>
                                         <img 
                                             src={userPhoto} 
                                             alt="" 
@@ -492,7 +546,7 @@ export default function DashboardPage() {
                                             type="submit" 
                                             variant="primary" 
                                             disabled={updateStatus.loading}
-                                            style={{ padding: '1.2rem 4rem', fontSize: '1.1rem', borderRadius: '16px', boxShadow: '0 8px 20px rgba(212, 168, 67, 0.3)' }}
+                                            style={{ padding: '1.2rem 4rem', fontSize: '1.1rem', borderRadius: '16px', boxShadow: '0 8px 20px rgba(249, 164, 101, 0.3)' }}
                                         >
                                             {updateStatus.loading ? "Preserving..." : "Preserve Identity"}
                                         </Button>
@@ -505,16 +559,13 @@ export default function DashboardPage() {
             </div>
 
             <style jsx>{`
-                .glassmorphism {
-                    background: rgba(255, 255, 255, 0.7);
-                    backdrop-filter: blur(14px);
-                    -webkit-backdrop-filter: blur(14px);
-                }
                 .identity-card {
-                    box-shadow: 0 20px 50px rgba(0,0,0,0.1);
+                    box-shadow: 0 16px 40px rgba(0,0,0,0.06);
                 }
-                :global(.dark) .glassmorphism {
-                    background: rgba(35, 35, 35, 0.85);
+                @media (max-width: 992px) {
+                    .dashboard-grid {
+                        grid-template-columns: 1fr !important;
+                    }
                 }
             `}</style>
         </main>
@@ -529,9 +580,9 @@ const inputGroupStyle = {
 
 const labelStyle = {
     fontSize: '0.8rem',
-    fontWeight: '800',
-    color: 'var(--maroon)',
-    opacity: 0.7,
+    fontWeight: '700',
+    color: 'var(--foreground)',
+    opacity: 0.85,
     textTransform: 'uppercase',
     letterSpacing: '0.05rem',
     paddingLeft: '4px'
@@ -545,17 +596,13 @@ const inputStyle = {
     color: 'var(--foreground)',
     fontSize: '1rem',
     outline: 'none',
-    transition: 'all 0.3s cubic-bezier(0.165, 0.84, 0.44, 1)',
-    '&:focus': {
-        borderColor: 'var(--saffron)',
-        boxShadow: '0 0 0 4px rgba(212, 168, 67, 0.1)'
-    }
+    transition: 'all 0.3s cubic-bezier(0.165, 0.84, 0.44, 1)'
 };
 
 const groupHeaderStyle = {
     fontSize: '0.9rem',
     textTransform: 'uppercase',
-    letterSpacing: '0.2rem',
+    letterSpacing: '0.15rem',
     color: 'var(--sandalwood)',
     borderBottom: '2px solid var(--border)',
     paddingBottom: '0.75rem',
@@ -566,19 +613,24 @@ const groupHeaderStyle = {
 const detailRowStyle = {
     display: 'flex',
     flexDirection: 'column',
-    gap: '0.2rem'
+    gap: '3px',
+    padding: '0.75rem 1rem',
+    borderRadius: '12px',
+    backgroundColor: 'rgba(212, 168, 67, 0.05)',
+    border: '1px solid var(--border)'
 };
 
 const detailLabelStyle = {
     fontSize: '0.7rem',
     textTransform: 'uppercase',
-    letterSpacing: '0.05rem',
-    opacity: 0.5,
+    letterSpacing: '0.08rem',
+    color: 'var(--sandalwood)',
     fontWeight: '700'
 };
 
 const detailValueStyle = {
-    fontSize: '1rem',
+    fontSize: '0.95rem',
     color: 'var(--foreground)',
-    fontWeight: '600'
+    fontWeight: '600',
+    wordBreak: 'break-word'
 };

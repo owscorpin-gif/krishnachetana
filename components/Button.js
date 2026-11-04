@@ -7,6 +7,7 @@ export function Button({
     onClick,
     variant = "primary",
     className = "",
+    style = {},
     type = "button"
 }) {
     const baseStyles = "px-8 py-3 rounded-full font-semibold transition-all duration-300 flex items-center justify-center gap-2 cursor-pointer";
@@ -30,7 +31,8 @@ export function Button({
                 padding: '12px 32px',
                 borderRadius: '9999px',
                 fontSize: '1rem',
-                width: 'fit-content'
+                width: 'fit-content',
+                ...style
             }}
         >
             {children}
