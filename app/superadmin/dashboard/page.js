@@ -54,11 +54,26 @@ export default function SuperAdminDashboard() {
         setIsLoading(false);
     }, [loadAdmins, loadStudents, loadBookings]);
 
+    // Invalidate BFCache on back-forward navigation
     useEffect(() => {
-        if (!authLoading && !isSuperAdmin) {
-            router.push("/dashboard");
+        const handlePageShow = (event) => {
+            if (event.persisted) {
+                window.location.reload();
+            }
+        };
+        window.addEventListener('pageshow', handlePageShow);
+        return () => window.removeEventListener('pageshow', handlePageShow);
+    }, []);
+
+    useEffect(() => {
+        if (!authLoading) {
+            if (!user) {
+                window.location.replace("/admin/login");
+            } else if (!isSuperAdmin) {
+                window.location.replace("/dashboard");
+            }
         }
-    }, [isSuperAdmin, authLoading, router]);
+    }, [user, isSuperAdmin, authLoading]);
 
     useEffect(() => {
         if (isSuperAdmin) {
@@ -181,7 +196,18 @@ function AccessControlSection({ admins, refresh, isLoading }) {
         }
     };
 
-    const allTabs = ["categories", "courses", "lessons", "quizzes", "students", "teachers", "library"];
+    const allTabs = [
+        { id: "categories", label: "Categories" },
+        { id: "courses", label: "Courses" },
+        { id: "books", label: "Books" },
+        { id: "lessons", label: "Lessons" },
+        { id: "quizzes", label: "Quizzes" },
+        { id: "students", label: "Students" },
+        { id: "teachers", label: "Teachers" },
+        { id: "library", label: "Library" },
+        { id: "rituals", label: "Rituals & Pooja" },
+        { id: "testimonials", label: "Voices of Transformation" }
+    ];
 
     return (
         <section className="dashboard-section">
@@ -224,6 +250,7 @@ function AccessControlSection({ admins, refresh, isLoading }) {
                                 <option value="all">God Mode (All Access)</option>
                                 <option value="courses">Course Manager</option>
                                 <option value="students">Student Support</option>
+                                <option value="testimonials">Voices of Transformation Manager</option>
                             </select>
                             <Button type="submit" variant="primary" disabled={isCreating}>
                                 {isCreating ? "Generating Admin..." : "Generate Super Credentials"}
@@ -311,12 +338,14 @@ function AccessControlSection({ admins, refresh, isLoading }) {
                                     </label>
                                     
                                     {!admin.admin_access?.includes('all') && allTabs.map(tab => {
-                                        const hasAccess = admin.admin_access?.includes(tab);
+                                        const tabId = typeof tab === 'string' ? tab : tab.id;
+                                        const tabLabel = typeof tab === 'string' ? tab : tab.label;
+                                        const hasAccess = admin.admin_access?.includes(tabId);
                                         return (
-                                            <label key={tab} style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', cursor: 'pointer', padding: '6px 14px', borderRadius: '20px', border: '1px solid var(--border)', backgroundColor: hasAccess ? 'rgba(212, 168, 67, 0.1)' : 'transparent', transition: 'all 0.2s ease' }}>
-                                                <input type="checkbox" checked={hasAccess || false} onChange={() => togglePermission(admin.id, admin.admin_access || [], tab)} style={{ display: 'none' }} />
+                                            <label key={tabId} style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', cursor: 'pointer', padding: '6px 14px', borderRadius: '20px', border: '1px solid var(--border)', backgroundColor: hasAccess ? 'rgba(212, 168, 67, 0.1)' : 'transparent', transition: 'all 0.2s ease' }}>
+                                                <input type="checkbox" checked={hasAccess || false} onChange={() => togglePermission(admin.id, admin.admin_access || [], tabId)} style={{ display: 'none' }} />
                                                 <div style={{ width: '12px', height: '12px', borderRadius: '3px', border: '1px solid var(--saffron)', backgroundColor: hasAccess ? 'var(--saffron)' : 'transparent' }}></div>
-                                                <span style={{ textTransform: 'capitalize' }}>{tab}</span>
+                                                <span>{tabLabel}</span>
                                             </label>
                                         );
                                     })}

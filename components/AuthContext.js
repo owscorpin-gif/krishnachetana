@@ -103,12 +103,24 @@ export const AuthProvider = ({ children }) => {
             if (event === 'PASSWORD_RECOVERY') {
                 router.push('/reset-password');
             } else if (event === 'SIGNED_OUT') {
-                router.push('/');
+                setUser(null);
+                setProfile(null);
+                setEnrollments([]);
             }
         });
 
+        // Invalidate BFCache on back-button navigation
+        const handlePageShow = (event) => {
+            if (event.persisted) {
+                // Page was restored from back-forward cache; force hard reload to re-verify authentication
+                window.location.reload();
+            }
+        };
+        window.addEventListener('pageshow', handlePageShow);
+
         return () => {
             subscription.unsubscribe();
+            window.removeEventListener('pageshow', handlePageShow);
         };
     }, []);
 
@@ -299,15 +311,55 @@ export const AuthProvider = ({ children }) => {
     };
     const logout = async () => {
         try {
-            await supabase.auth.signOut();
+            // 1. Call server-side signout to revoke session in DB and purge server cookies with Clear-Site-Data
+            try {
+                await fetch('/api/auth/signout', {
+                    method: 'POST',
+                    cache: 'no-store',
+                    credentials: 'include'
+                });
+            } catch (netErr) {
+                console.warn("[LOGOUT] Server signout call warning:", netErr);
+            }
+
+            // 2. Client-side Supabase signOut (local scope to avoid hanging if network/remote is slow)
+            try {
+                await supabase.auth.signOut({ scope: 'local' });
+            } catch (authErr) {
+                console.warn("[LOGOUT] Client signOut warning:", authErr);
+            }
+
+            // 3. Clear all browser storage
+            if (typeof window !== 'undefined') {
+                try {
+                    localStorage.clear();
+                    sessionStorage.clear();
+                } catch (e) {}
+
+                // 4. Manually expire all client-accessible cookies
+                try {
+                    const cookies = document.cookie.split(";");
+                    for (let i = 0; i < cookies.length; i++) {
+                        const cookie = cookies[i];
+                        const eqPos = cookie.indexOf("=");
+                        const name = eqPos > -1 ? cookie.substr(0, eqPos).trim() : cookie.trim();
+                        if (name) {
+                            document.cookie = `${name}=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT; max-age=0; SameSite=Lax`;
+                            document.cookie = `${name}=; path=/; domain=${window.location.hostname}; expires=Thu, 01 Jan 1970 00:00:00 GMT; max-age=0; SameSite=Lax`;
+                        }
+                    }
+                } catch (cErr) {}
+            }
         } catch (err) {
             console.error("SignOut Exception:", err);
         } finally {
             setUser(null);
             setProfile(null);
             setEnrollments([]);
-            // Force a hard navigation to completely clear bfcache and lock out the back button
-            window.location.href = '/';
+            // Use window.location.replace to REPLACE history entry so the browser "Back" button cannot return to authenticated view
+            if (typeof window !== 'undefined') {
+                window.location.replace('/login?signed_out=true');
+            }
         }
     };
 

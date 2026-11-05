@@ -45,11 +45,22 @@ export default function DashboardPage() {
         }
     }, [user, enrollments.length]);
 
+    // Invalidate BFCache on back-forward navigation
+    useEffect(() => {
+        const handlePageShow = (event) => {
+            if (event.persisted) {
+                window.location.reload();
+            }
+        };
+        window.addEventListener('pageshow', handlePageShow);
+        return () => window.removeEventListener('pageshow', handlePageShow);
+    }, []);
+
     useEffect(() => {
         if (!authLoading && !user) {
-            router.push("/login?redirect=/dashboard");
+            window.location.replace("/login");
         }
-    }, [user, authLoading, router]);
+    }, [user, authLoading]);
 
     useEffect(() => {
         if (user) {

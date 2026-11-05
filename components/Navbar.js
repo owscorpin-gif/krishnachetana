@@ -18,6 +18,12 @@ export default function Navbar() {
     const { theme, toggleTheme } = useTheme();
     const { user, profile, isSuperAdmin, logout, isAdmin } = useAuth();
     const [notificationCount, setNotificationCount] = useState(0);
+    const [isSigningOut, setIsSigningOut] = useState(false);
+
+    const handleLogout = async () => {
+        setIsSigningOut(true);
+        await logout();
+    };
 
     // Close mobile menu on route change
     useEffect(() => {
@@ -226,8 +232,20 @@ export default function Navbar() {
                                     {(profile?.full_name || user.user_metadata?.full_name || user.email || '').split(' ')[0]}
                                 </span>
                             </Link>
-                            <button onClick={logout} style={{ background: 'none', border: 'none', color: 'var(--saffron)', fontSize: '0.85rem', cursor: 'pointer', fontWeight: '600' }}>
-                                Sign Out
+                            <button 
+                                onClick={handleLogout} 
+                                disabled={isSigningOut}
+                                style={{ 
+                                    background: 'none', 
+                                    border: 'none', 
+                                    color: 'var(--saffron)', 
+                                    fontSize: '0.85rem', 
+                                    cursor: isSigningOut ? 'wait' : 'pointer', 
+                                    fontWeight: '600',
+                                    opacity: isSigningOut ? 0.6 : 1
+                                }}
+                            >
+                                {isSigningOut ? "Signing Out..." : "Sign Out"}
                             </button>
                         </div>
                     ) : (
@@ -377,8 +395,17 @@ export default function Navbar() {
                                                 </Button>
                                             </Link>
                                         )}
-                                        <Button variant="outline" onClick={() => { logout(); setIsMobileMenuOpen(false); }} style={{ width: '100%' }}>
-                                            Sign Out
+                                        <Button 
+                                            variant="outline" 
+                                            disabled={isSigningOut}
+                                            onClick={async () => { 
+                                                setIsSigningOut(true);
+                                                setIsMobileMenuOpen(false); 
+                                                await logout(); 
+                                            }} 
+                                            style={{ width: '100%' }}
+                                        >
+                                            {isSigningOut ? "Signing Out..." : "Sign Out"}
                                         </Button>
                                     </div>
                                 ) : (

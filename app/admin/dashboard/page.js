@@ -24,15 +24,27 @@ export default function AdminDashboardPage() {
         libraryItems: [],
         rituals: [],
         bookings: [],
+        testimonials: [],
         stats: { students: 0, courses: 0, lessons: 0 }
     });
+
+    // Invalidate BFCache on back-forward navigation
+    useEffect(() => {
+        const handlePageShow = (event) => {
+            if (event.persisted) {
+                window.location.reload();
+            }
+        };
+        window.addEventListener('pageshow', handlePageShow);
+        return () => window.removeEventListener('pageshow', handlePageShow);
+    }, []);
 
     // Protection
     useEffect(() => {
         if (!authLoading && !isAdmin) {
-            router.push("/admin/login");
+            window.location.replace("/admin/login");
         }
-    }, [isAdmin, authLoading, router]);
+    }, [isAdmin, authLoading]);
 
     // Data Fetching
     useEffect(() => {
@@ -50,7 +62,7 @@ export default function AdminDashboardPage() {
                 return null; // Return null so the rest can continue
             });
 
-            const [categories, courses, students, stats, teachers, libraryItems, rituals, bookings] = await Promise.all([
+            const [categories, courses, students, stats, teachers, libraryItems, rituals, bookings, testimonials] = await Promise.all([
                 wrap(adminApi.getCategories(), 'Categories'),
                 wrap(adminApi.getCourses(), 'Courses'),
                 wrap(adminApi.getStudents(), 'Students'),
@@ -58,7 +70,8 @@ export default function AdminDashboardPage() {
                 wrap(adminApi.getTeachers(), 'Teachers'),
                 wrap(adminApi.getLibraryItems(), 'Library Items'),
                 wrap(adminApi.getRituals(), 'Rituals'),
-                wrap(adminApi.getBookings(), 'Bookings')
+                wrap(adminApi.getBookings(), 'Bookings'),
+                wrap(adminApi.getTestimonials(), 'Testimonials')
             ]);
             
             setData(prev => ({ 
@@ -70,7 +83,8 @@ export default function AdminDashboardPage() {
                 teachers: teachers || [], 
                 libraryItems: libraryItems || [], 
                 rituals: rituals || [], 
-                bookings: bookings || [] 
+                bookings: bookings || [],
+                testimonials: testimonials || []
             }));
         } catch (err) {
             console.error("Critical error in dashboard load:", err.message || err);
@@ -108,6 +122,7 @@ export default function AdminDashboardPage() {
         { id: "teachers", label: "Teachers", icon: "📿" },
         { id: "library", label: "Library", icon: "📜" },
         { id: "rituals", label: "Rituals & Pooja", icon: "🔥" },
+        { id: "testimonials", label: "Voices of Transformation", icon: "💬" },
         { id: "security", label: "Security", icon: "🛡️" }
     ];
 
@@ -185,6 +200,7 @@ export default function AdminDashboardPage() {
                         {activeTab === "teachers" && <TeachersSection teachers={data.teachers} refresh={loadInitialData} />}
                         {activeTab === "library" && <LibrarySection libraryItems={data.libraryItems} refresh={loadInitialData} />}
                         {activeTab === "rituals" && <RitualsSection data={data} refresh={loadInitialData} isSuperAdmin={isSuperAdmin} />}
+                        {activeTab === "testimonials" && <TestimonialsSection testimonials={data.testimonials} refresh={loadInitialData} />}
                         {activeTab === "security" && isSuperAdmin && <SecuritySection />}
                     </motion.div>
                 </AnimatePresence>
@@ -2022,4 +2038,338 @@ const unblockBtnStyle = {
     cursor: 'pointer',
     transition: 'all 0.2s ease'
 };
+
+// --- TESTIMONIALS (VOICES OF TRANSFORMATION) SECTION ---
+function TestimonialsSection({ testimonials = [], refresh }) {
+    const [formData, setFormData] = useState({ name: '', role: '', content: '', avatar: '', rating: 5 });
+    const [editingItem, setEditingItem] = useState(null);
+    const [loading, setLoading] = useState(false);
+    const [searchQuery, setSearchQuery] = useState('');
+
+    const handleSubmit = async (e) => {
+        e.preventDefault();
+        setLoading(true);
+        try {
+            if (editingItem) {
+                await adminApi.updateTestimonial(editingItem.id, formData);
+                alert("Sacred story updated successfully!");
+                setEditingItem(null);
+            } else {
+                await adminApi.createTestimonial(formData);
+                alert("Sacred story manifested successfully!");
+            }
+            setFormData({ name: '', role: '', content: '', avatar: '', rating: 5 });
+            await refresh();
+        } catch (err) {
+            console.error("Testimonial Save Error:", err);
+            alert("Error saving story: " + (err.message || err));
+        } finally {
+            setLoading(false);
+        }
+    };
+
+    const handleEdit = (item) => {
+        setEditingItem(item);
+        setFormData({
+            name: item.name || '',
+            role: item.role || '',
+            content: item.content || '',
+            avatar: item.avatar || '',
+            rating: item.rating || 5
+        });
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+    };
+
+    const handleCancelEdit = () => {
+        setEditingItem(null);
+        setFormData({ name: '', role: '', content: '', avatar: '', rating: 5 });
+    };
+
+    const handleDelete = async (id) => {
+        if (!confirm("Are you sure you want to permanently remove this sacred testimonial?")) return;
+        try {
+            await adminApi.deleteTestimonial(id);
+            await refresh();
+        } catch (err) {
+            alert("Error deleting testimonial: " + (err.message || err));
+        }
+    };
+
+    const filtered = (testimonials || []).filter(t => 
+        (t.name?.toLowerCase().includes(searchQuery.toLowerCase())) ||
+        (t.role?.toLowerCase().includes(searchQuery.toLowerCase())) ||
+        (t.content?.toLowerCase().includes(searchQuery.toLowerCase()))
+    );
+
+    const fiveStarCount = (testimonials || []).filter(t => t.rating === 5).length;
+    const avgRating = testimonials?.length 
+        ? (testimonials.reduce((acc, t) => acc + (t.rating || 5), 0) / testimonials.length).toFixed(1)
+        : "5.0";
+
+    return (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '2rem' }}>
+            {/* Header / Metric Stats */}
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '1.5rem' }}>
+                <div style={{ padding: '1.5rem', borderRadius: '18px', backgroundColor: 'var(--card-bg)', border: '1px solid var(--border)', display: 'flex', alignItems: 'center', gap: '1.2rem' }}>
+                    <div style={{ fontSize: '2.5rem' }}>💬</div>
+                    <div>
+                        <div style={{ fontSize: '1.8rem', fontWeight: '800', color: 'var(--maroon)' }}>{testimonials?.length || 0}</div>
+                        <div style={{ fontSize: '0.85rem', color: 'var(--sandalwood)', fontWeight: '600', textTransform: 'uppercase' }}>Total Sacred Stories</div>
+                    </div>
+                </div>
+
+                <div style={{ padding: '1.5rem', borderRadius: '18px', backgroundColor: 'var(--card-bg)', border: '1px solid var(--border)', display: 'flex', alignItems: 'center', gap: '1.2rem' }}>
+                    <div style={{ fontSize: '2.5rem' }}>⭐</div>
+                    <div>
+                        <div style={{ fontSize: '1.8rem', fontWeight: '800', color: 'var(--gold)' }}>{fiveStarCount}</div>
+                        <div style={{ fontSize: '0.85rem', color: 'var(--sandalwood)', fontWeight: '600', textTransform: 'uppercase' }}>5-Star Ratings</div>
+                    </div>
+                </div>
+
+                <div style={{ padding: '1.5rem', borderRadius: '18px', backgroundColor: 'var(--card-bg)', border: '1px solid var(--border)', display: 'flex', alignItems: 'center', gap: '1.2rem' }}>
+                    <div style={{ fontSize: '2.5rem' }}>✨</div>
+                    <div>
+                        <div style={{ fontSize: '1.8rem', fontWeight: '800', color: 'var(--saffron)' }}>{avgRating} / 5.0</div>
+                        <div style={{ fontSize: '0.85rem', color: 'var(--sandalwood)', fontWeight: '600', textTransform: 'uppercase' }}>Average Rating</div>
+                    </div>
+                </div>
+            </div>
+
+            {/* Main Operations Grid */}
+            <div style={{ display: 'grid', gridTemplateColumns: 'minmax(320px, 1fr) minmax(380px, 1.6fr)', gap: '2.5rem', alignItems: 'start' }}>
+                {/* Form Card */}
+                <div style={{ backgroundColor: 'var(--card-bg)', padding: '2rem', borderRadius: '24px', border: '1.5px solid var(--border)', position: 'sticky', top: '160px' }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.5rem' }}>
+                        <div>
+                            <span style={{ fontSize: '0.75rem', fontWeight: '800', textTransform: 'uppercase', letterSpacing: '0.1rem', color: 'var(--saffron)' }}>
+                                {editingItem ? "Update Story" : "Curate Direct"}
+                            </span>
+                            <h3 style={{ color: 'var(--maroon)', fontSize: '1.4rem', fontWeight: '700', marginTop: '0.2rem' }}>
+                                {editingItem ? "Edit Sacred Story" : "Manifest Sacred Story"}
+                            </h3>
+                        </div>
+                        {editingItem && (
+                            <button
+                                type="button"
+                                onClick={handleCancelEdit}
+                                style={{
+                                    padding: '6px 14px',
+                                    borderRadius: '10px',
+                                    border: '1px solid var(--border)',
+                                    backgroundColor: 'transparent',
+                                    color: 'var(--sandalwood)',
+                                    cursor: 'pointer',
+                                    fontSize: '0.8rem',
+                                    fontWeight: '600'
+                                }}
+                            >
+                                Cancel Edit
+                            </button>
+                        )}
+                    </div>
+
+                    <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '1.2rem' }}>
+                        <div>
+                            <label style={{ fontSize: '0.75rem', fontWeight: '700', textTransform: 'uppercase', color: 'var(--sandalwood)', display: 'block', marginBottom: '0.4rem' }}>
+                                Author Full Name *
+                            </label>
+                            <input
+                                placeholder="e.g. Radheshyam Das or Priya Sharma"
+                                required
+                                value={formData.name}
+                                onChange={e => setFormData({ ...formData, name: e.target.value })}
+                                style={inputStyle}
+                            />
+                        </div>
+
+                        <div>
+                            <label style={{ fontSize: '0.75rem', fontWeight: '700', textTransform: 'uppercase', color: 'var(--sandalwood)', display: 'block', marginBottom: '0.4rem' }}>
+                                Spiritual Role / Subtitle *
+                            </label>
+                            <input
+                                placeholder="e.g. Gita Practitioner, Bhakti Disciple"
+                                required
+                                value={formData.role}
+                                onChange={e => setFormData({ ...formData, role: e.target.value })}
+                                style={inputStyle}
+                            />
+                        </div>
+
+                        <div>
+                            <label style={{ fontSize: '0.75rem', fontWeight: '700', textTransform: 'uppercase', color: 'var(--sandalwood)', display: 'block', marginBottom: '0.4rem' }}>
+                                Rating (1 - 5 Stars)
+                            </label>
+                            <div style={{ display: 'flex', gap: '0.6rem', alignItems: 'center' }}>
+                                {[1, 2, 3, 4, 5].map(star => (
+                                    <button
+                                        type="button"
+                                        key={star}
+                                        onClick={() => setFormData({ ...formData, rating: star })}
+                                        style={{
+                                            background: 'none',
+                                            border: 'none',
+                                            fontSize: '1.8rem',
+                                            cursor: 'pointer',
+                                            color: star <= formData.rating ? 'var(--gold)' : 'var(--border)',
+                                            padding: 0
+                                        }}
+                                    >
+                                        ★
+                                    </button>
+                                ))}
+                                <span style={{ marginLeft: '0.5rem', fontWeight: '700', fontSize: '0.9rem', color: 'var(--foreground)' }}>
+                                    {formData.rating} Stars
+                                </span>
+                            </div>
+                        </div>
+
+                        <div>
+                            <label style={{ fontSize: '0.75rem', fontWeight: '700', textTransform: 'uppercase', color: 'var(--sandalwood)', display: 'block', marginBottom: '0.4rem' }}>
+                                Avatar Image URL (Optional)
+                            </label>
+                            <input
+                                placeholder="https://example.com/portrait.jpg (or leave blank for seed avatar)"
+                                value={formData.avatar}
+                                onChange={e => setFormData({ ...formData, avatar: e.target.value })}
+                                style={inputStyle}
+                            />
+                            {formData.avatar && <ImagePreview url={formData.avatar} label="Author Portrait" />}
+                        </div>
+
+                        <div>
+                            <label style={{ fontSize: '0.75rem', fontWeight: '700', textTransform: 'uppercase', color: 'var(--sandalwood)', display: 'block', marginBottom: '0.4rem' }}>
+                                Story / Transformation Experience *
+                            </label>
+                            <textarea
+                                placeholder="How this soul was transformed by Vedic wisdom, courses, and guidance..."
+                                required
+                                value={formData.content}
+                                onChange={e => setFormData({ ...formData, content: e.target.value })}
+                                style={{ ...inputStyle, minHeight: '120px', resize: 'vertical', lineHeight: '1.6' }}
+                            />
+                        </div>
+
+                        <Button type="submit" variant="primary" disabled={loading} style={{ padding: '1rem', marginTop: '0.5rem' }}>
+                            {loading ? "Preserving Story..." : editingItem ? "Update Sacred Story" : "Manifest Sacred Story"}
+                        </Button>
+                    </form>
+                </div>
+
+                {/* List Card */}
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
+                    {/* Search & Count Bar */}
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '1rem', flexWrap: 'wrap' }}>
+                        <input
+                            type="text"
+                            placeholder="Search stories by name, role, or keywords..."
+                            value={searchQuery}
+                            onChange={e => setSearchQuery(e.target.value)}
+                            style={{ ...inputStyle, flex: 1, minWidth: '260px', padding: '0.85rem 1.2rem' }}
+                        />
+                        <span style={{ fontSize: '0.85rem', color: 'var(--sandalwood)', fontWeight: '700' }}>
+                            Showing {filtered.length} of {testimonials.length}
+                        </span>
+                    </div>
+
+                    {filtered.length === 0 ? (
+                        <div style={{ padding: '3.5rem 2rem', textAlign: 'center', backgroundColor: 'var(--card-bg)', borderRadius: '24px', border: '1.5px dashed var(--border)' }}>
+                            <div style={{ fontSize: '3rem', marginBottom: '0.8rem' }}>🕊️</div>
+                            <h4 style={{ fontSize: '1.2rem', color: 'var(--foreground)', fontWeight: '700', marginBottom: '0.4rem' }}>
+                                {searchQuery ? "No matching stories found" : "No Voices of Transformation yet"}
+                            </h4>
+                            <p style={{ color: 'var(--sandalwood)', fontSize: '0.9rem', maxWidth: '380px', margin: '0 auto' }}>
+                                {searchQuery ? "Try searching with a different name or keyword." : "Manifest the first sacred story using the curator form on the left."}
+                            </p>
+                        </div>
+                    ) : (
+                        <div style={{ display: 'grid', gap: '1.2rem' }}>
+                            {filtered.map(item => (
+                                <motion.div
+                                    key={item.id}
+                                    whileHover={{ y: -2 }}
+                                    style={{
+                                        backgroundColor: 'var(--card-bg)',
+                                        padding: '1.8rem',
+                                        borderRadius: '20px',
+                                        border: '1px solid var(--border)',
+                                        display: 'flex',
+                                        flexDirection: 'column',
+                                        gap: '1rem',
+                                        boxShadow: '0 8px 24px rgba(0,0,0,0.03)'
+                                    }}
+                                >
+                                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '1rem' }}>
+                                        <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
+                                            <img
+                                                src={item.avatar || `https://api.dicebear.com/7.x/avataaars/svg?seed=${item.name}`}
+                                                alt={item.name}
+                                                style={{ width: '48px', height: '48px', borderRadius: '50%', border: '2px solid var(--saffron)', objectFit: 'cover' }}
+                                                referrerPolicy="no-referrer"
+                                            />
+                                            <div>
+                                                <h4 style={{ fontSize: '1.1rem', color: 'var(--foreground)', fontWeight: '700', marginBottom: '0.1rem' }}>{item.name}</h4>
+                                                <p style={{ fontSize: '0.8rem', color: 'var(--sandalwood)', fontWeight: '600' }}>{item.role}</p>
+                                            </div>
+                                        </div>
+
+                                        <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center' }}>
+                                            <button
+                                                onClick={() => handleEdit(item)}
+                                                style={{
+                                                    padding: '6px 12px',
+                                                    borderRadius: '8px',
+                                                    border: '1px solid var(--border)',
+                                                    backgroundColor: 'transparent',
+                                                    color: 'var(--foreground)',
+                                                    cursor: 'pointer',
+                                                    fontSize: '0.8rem',
+                                                    fontWeight: '600'
+                                                }}
+                                            >
+                                                Edit
+                                            </button>
+                                            <button
+                                                onClick={() => handleDelete(item.id)}
+                                                style={{
+                                                    padding: '6px 12px',
+                                                    borderRadius: '8px',
+                                                    border: '1px solid #ef4444',
+                                                    backgroundColor: 'rgba(239, 68, 68, 0.08)',
+                                                    color: '#ef4444',
+                                                    cursor: 'pointer',
+                                                    fontSize: '0.8rem',
+                                                    fontWeight: '600'
+                                                }}
+                                            >
+                                                Delete
+                                            </button>
+                                        </div>
+                                    </div>
+
+                                    {/* Star Rating */}
+                                    <div style={{ color: 'var(--gold)', letterSpacing: '2px', fontSize: '1rem' }}>
+                                        {"★".repeat(item.rating || 5)}
+                                        {"☆".repeat(5 - (item.rating || 5))}
+                                    </div>
+
+                                    {/* Quote Text */}
+                                    <p style={{ fontSize: '0.95rem', lineHeight: '1.7', color: 'var(--foreground)', opacity: 0.9, fontStyle: 'italic' }}>
+                                        &ldquo;{item.content}&rdquo;
+                                    </p>
+
+                                    {item.created_at && (
+                                        <div style={{ fontSize: '0.75rem', color: 'var(--sandalwood)', opacity: 0.7, borderTop: '1px solid var(--border)', paddingTop: '0.6rem' }}>
+                                            Manifested on {new Date(item.created_at).toLocaleDateString()}
+                                        </div>
+                                    )}
+                                </motion.div>
+                            ))}
+                        </div>
+                    )}
+                </div>
+            </div>
+        </div>
+    );
+}
+
 

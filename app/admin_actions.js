@@ -1,7 +1,7 @@
 "use server";
 
 import { createAdminClient } from "@/lib/supabase/server";
-import { requireAdminOrSuperAdmin } from "@/lib/serverAuth";
+import { requireAdminOrSuperAdmin, requireAdminPermission } from "@/lib/serverAuth";
 import { sanitizeInput, validateSchema, logSecurityEvent } from "@/lib/api_security";
 
 /**
@@ -110,4 +110,75 @@ export async function createLibraryItemAction(itemData) {
 
 export async function deleteLibraryItemAction(itemId) {
     return performAdminOperation('Library Item Deletion', 'library_items', 'delete', itemId);
+}
+
+// --- TESTIMONIALS (VOICES OF TRANSFORMATION) ---
+export async function createTestimonialAction(testimonialData) {
+    try {
+        await requireAdminPermission('testimonials');
+        const adminSupabase = await createAdminClient();
+        const sanitized = sanitizeInput(testimonialData);
+        const { isValid, errors } = validateSchema(sanitized, { name: 'string', role: 'string', content: 'string' });
+        if (!isValid) throw new Error(`Validation failed: ${errors.join(', ')}`);
+
+        const insertPayload = {
+            name: sanitized.name.trim(),
+            role: sanitized.role.trim(),
+            content: sanitized.content.trim(),
+            avatar: sanitized.avatar || null,
+            rating: Math.max(1, Math.min(5, parseInt(sanitized.rating) || 5))
+        };
+
+        const { data, error } = await adminSupabase
+            .from('testimonials')
+            .insert([insertPayload])
+            .select();
+        if (error) throw error;
+        return { success: true, data: data[0] };
+    } catch (err) {
+        console.error("[SERVER ACTION] Testimonial Creation Failure:", err);
+        return { success: false, error: err.message || "Failed to create testimonial" };
+    }
+}
+
+export async function updateTestimonialAction(id, updates) {
+    try {
+        await requireAdminPermission('testimonials');
+        const adminSupabase = await createAdminClient();
+        const sanitized = sanitizeInput(updates);
+
+        const updatePayload = {};
+        if (sanitized.name) updatePayload.name = sanitized.name.trim();
+        if (sanitized.role) updatePayload.role = sanitized.role.trim();
+        if (sanitized.content) updatePayload.content = sanitized.content.trim();
+        if (sanitized.avatar !== undefined) updatePayload.avatar = sanitized.avatar;
+        if (sanitized.rating) updatePayload.rating = Math.max(1, Math.min(5, parseInt(sanitized.rating) || 5));
+
+        const { data, error } = await adminSupabase
+            .from('testimonials')
+            .update(updatePayload)
+            .eq('id', id)
+            .select();
+        if (error) throw error;
+        return { success: true, data: data[0] };
+    } catch (err) {
+        console.error("[SERVER ACTION] Testimonial Update Failure:", err);
+        return { success: false, error: err.message || "Failed to update testimonial" };
+    }
+}
+
+export async function deleteTestimonialAction(id) {
+    try {
+        await requireAdminPermission('testimonials');
+        const adminSupabase = await createAdminClient();
+        const { error } = await adminSupabase
+            .from('testimonials')
+            .delete()
+            .eq('id', id);
+        if (error) throw error;
+        return { success: true };
+    } catch (err) {
+        console.error("[SERVER ACTION] Testimonial Deletion Failure:", err);
+        return { success: false, error: err.message || "Failed to delete testimonial" };
+    }
 }
