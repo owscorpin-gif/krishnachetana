@@ -130,7 +130,22 @@ export async function manageRitualAction(ritualData) {
             }
         }
 
+        // Support deletion flag from dashboard
+        if (ritualData.delete) {
+            if (!ritualData.id || !isValidUUID(ritualData.id)) {
+                return { success: false, error: "Validation error: Valid ID required for deletion." };
+            }
+            const { error } = await dbClient
+                .from('rituals')
+                .delete()
+                .eq('id', ritualData.id);
+            if (error) throw error;
+            revalidatePath('/admin/dashboard');
+            return { success: true };
+        }
+
         const sanitized = sanitizeInput(ritualData);
+        delete sanitized.delete;
         // If id is null or empty, delete it so Postgres auto-generates a UUID on insert
         if (!sanitized.id) {
             delete sanitized.id;
