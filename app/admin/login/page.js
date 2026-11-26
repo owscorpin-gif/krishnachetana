@@ -22,6 +22,14 @@ export default function AdminLoginPage() {
 
     // If already an admin, go directly to admin dashboard
     useEffect(() => {
+        const params = typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : null;
+        const isSignedOut = params?.get('signed_out') === 'true';
+
+        // Do not auto-redirect if admin has just signed out
+        if (isSignedOut) {
+            return;
+        }
+
         if (user && isAdmin) {
             if (window.location.pathname !== '/admin/dashboard') {
                 router.push("/admin/dashboard");

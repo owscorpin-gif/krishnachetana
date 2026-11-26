@@ -68,44 +68,52 @@ export const AuthProvider = ({ children }) => {
         // Handle session and profile purely via onAuthStateChange to avoid
         // concurrent lock contention from redundant initAuth() calls.
         const { data: { subscription } } = supabase.auth.onAuthStateChange(async (event, session) => {
-            const currentUser = session?.user ?? null;
-            setUser(currentUser);
+            try {
+                const currentUser = session?.user ?? null;
+                setUser(currentUser);
 
-            if (currentUser) {
-                await fetchProfileData(currentUser.id);
+                if (currentUser) {
+                    await fetchProfileData(currentUser.id);
 
-                // Record session for account sharing prevention
-                if (event === 'SIGNED_IN' && session) {
-                    let sid = typeof document !== 'undefined' ? document.cookie.split('; ').find(row => row.startsWith('kc_session_id='))?.split('=')[1] : null;
-                    if (!sid && typeof crypto !== 'undefined') {
-                        sid = crypto.randomUUID();
-                        const isSecure = typeof window !== 'undefined' && window.location.protocol === 'https:';
-                        document.cookie = `kc_session_id=${sid}; path=/; max-age=${60 * 60 * 24 * 30}; SameSite=Lax${isSecure ? '; Secure' : ''}`;
+                    // Record session for account sharing prevention (non-blocking in background)
+                    if (event === 'SIGNED_IN' && session) {
+                        try {
+                            let sid = typeof document !== 'undefined' ? document.cookie.split('; ').find(row => row.startsWith('kc_session_id='))?.split('=')[1] : null;
+                            if (!sid && typeof crypto !== 'undefined') {
+                                sid = crypto.randomUUID();
+                                const isSecure = typeof window !== 'undefined' && window.location.protocol === 'https:';
+                                document.cookie = `kc_session_id=${sid}; path=/; max-age=${60 * 60 * 24 * 30}; SameSite=Lax${isSecure ? '; Secure' : ''}`;
+                            }
+
+                            if (sid) {
+                                recordSession(
+                                    currentUser.id,
+                                    sid,
+                                    navigator.userAgent,
+                                    'client-side'
+                                ).catch(sessErr => console.warn("[AUTH] Session record warning:", sessErr));
+                            }
+                        } catch (sErr) {
+                            console.warn("[AUTH] Session setup warning:", sErr);
+                        }
                     }
-
-                    if (sid) {
-                        await recordSession(
-                            currentUser.id,
-                            sid,
-                            navigator.userAgent,
-                            'client-side'
-                        );
-                    }
+                } else {
+                    setProfile(null);
+                    setEnrollments([]);
                 }
-            } else {
-                setProfile(null);
-                setEnrollments([]);
-            }
 
-            setIsLoading(false);
-
-            // Protective redirect for specific events
-            if (event === 'PASSWORD_RECOVERY') {
-                router.push('/reset-password');
-            } else if (event === 'SIGNED_OUT') {
-                setUser(null);
-                setProfile(null);
-                setEnrollments([]);
+                // Protective redirect for specific events
+                if (event === 'PASSWORD_RECOVERY') {
+                    router.push('/reset-password');
+                } else if (event === 'SIGNED_OUT') {
+                    setUser(null);
+                    setProfile(null);
+                    setEnrollments([]);
+                }
+            } catch (authErr) {
+                console.error("[AUTH] Error in onAuthStateChange handler:", authErr);
+            } finally {
+                setIsLoading(false);
             }
         });
 
@@ -311,32 +319,19 @@ export const AuthProvider = ({ children }) => {
     };
     const logout = async () => {
         try {
-            // 1. Call server-side signout to revoke session in DB and purge server cookies with Clear-Site-Data
-            try {
-                await fetch('/api/auth/signout', {
-                    method: 'POST',
-                    cache: 'no-store',
-                    credentials: 'include'
-                });
-            } catch (netErr) {
-                console.warn("[LOGOUT] Server signout call warning:", netErr);
-            }
+            // 1. Immediately nullify in-memory state so UI updates instantly
+            setUser(null);
+            setProfile(null);
+            setEnrollments([]);
 
-            // 2. Client-side Supabase signOut (local scope to avoid hanging if network/remote is slow)
-            try {
-                await supabase.auth.signOut({ scope: 'local' });
-            } catch (authErr) {
-                console.warn("[LOGOUT] Client signOut warning:", authErr);
-            }
-
-            // 3. Clear all browser storage
+            // 2. Clear all browser storage synchronously
             if (typeof window !== 'undefined') {
                 try {
                     localStorage.clear();
                     sessionStorage.clear();
                 } catch (e) {}
 
-                // 4. Manually expire all client-accessible cookies
+                // Manually expire all client-accessible cookies
                 try {
                     const cookies = document.cookie.split(";");
                     for (let i = 0; i < cookies.length; i++) {
@@ -350,15 +345,34 @@ export const AuthProvider = ({ children }) => {
                     }
                 } catch (cErr) {}
             }
+
+            // 3. Supabase Client-side signOut (unscoped to clear all SSR tokens)
+            try {
+                await supabase.auth.signOut();
+            } catch (authErr) {
+                console.warn("[LOGOUT] Client signOut warning:", authErr);
+            }
+
+            // 4. Call server-side signout to revoke session in DB and purge server cookies
+            try {
+                await fetch('/api/auth/signout', {
+                    method: 'POST',
+                    cache: 'no-store',
+                    credentials: 'include'
+                });
+            } catch (netErr) {
+                console.warn("[LOGOUT] Server signout call warning:", netErr);
+            }
         } catch (err) {
             console.error("SignOut Exception:", err);
         } finally {
             setUser(null);
             setProfile(null);
             setEnrollments([]);
-            // Use window.location.replace to REPLACE history entry so the browser "Back" button cannot return to authenticated view
             if (typeof window !== 'undefined') {
-                window.location.replace('/login?signed_out=true');
+                const isAdminRoute = window.location.pathname.startsWith('/admin') || window.location.pathname.startsWith('/superadmin');
+                const target = isAdminRoute ? '/admin/login?signed_out=true' : '/login?signed_out=true';
+                window.location.replace(target);
             }
         }
     };

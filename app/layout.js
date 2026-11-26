@@ -82,21 +82,7 @@ export default function RootLayout({ children }) {
                     return false;
                   }
                 }
-                function isStaleActionError(e) {
-                  try {
-                    var msg = (e && (e.message || (e.reason && (e.reason.message || e.reason)))) || "";
-                    var str = String(msg).toLowerCase();
-                    return str.indexOf("was not found on the server") !== -1 || str.indexOf("failed-to-find-server-action") !== -1;
-                  } catch (err) {
-                    return false;
-                  }
-                }
                 window.addEventListener("error", function(e) {
-                  if (isStaleActionError(e)) {
-                    e.preventDefault();
-                    window.location.reload();
-                    return true;
-                  }
                   if (isExtensionError(e)) {
                     e.preventDefault();
                     e.stopImmediatePropagation();
@@ -104,11 +90,6 @@ export default function RootLayout({ children }) {
                   }
                 }, true);
                 window.addEventListener("unhandledrejection", function(e) {
-                  if (isStaleActionError(e)) {
-                    e.preventDefault();
-                    window.location.reload();
-                    return;
-                  }
                   if (isExtensionError(e)) {
                     e.preventDefault();
                     e.stopImmediatePropagation();

@@ -140,7 +140,7 @@ export async function manageRitualAction(ritualData) {
                 .delete()
                 .eq('id', ritualData.id);
             if (error) throw error;
-            revalidatePath('/admin/dashboard');
+            revalidatePath('/services');
             return { success: true };
         }
 
@@ -157,7 +157,7 @@ export async function manageRitualAction(ritualData) {
             .select();
 
         if (error) throw error;
-        revalidatePath('/admin/dashboard');
+        revalidatePath('/services');
         return { success: true, data };
     } catch (err) {
         console.error("manageRitualAction Error:", err);
@@ -194,7 +194,7 @@ export async function assignBookingAdminAction(bookingId, adminId) {
             .eq('id', bookingId);
 
         if (error) throw error;
-        revalidatePath('/admin/dashboard');
+        revalidatePath('/services');
         return { success: true };
     } catch (err) {
         console.error("assignBookingAdminAction Error:", err);
@@ -234,7 +234,7 @@ export async function updateBookingStatusAction(bookingId, status) {
             .eq('id', bookingId);
 
         if (error) throw error;
-        revalidatePath('/admin/dashboard');
+        revalidatePath('/services');
         return { success: true };
     } catch (err) {
         console.error("updateBookingStatusAction Error:", err);
@@ -267,7 +267,7 @@ export async function deleteBookingAction(bookingId) {
             .eq('id', bookingId);
 
         if (error) throw error;
-        revalidatePath('/admin/dashboard');
+        revalidatePath('/services');
         return { success: true };
     } catch (err) {
         console.error("deleteBookingAction Error:", err);

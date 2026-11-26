@@ -76,15 +76,15 @@ export default function AdminDashboardPage() {
             
             setData(prev => ({ 
                 ...prev, 
-                categories: categories || [], 
-                courses: courses || [], 
-                students: students || [], 
-                stats: stats || prev.stats, 
-                teachers: teachers || [], 
-                libraryItems: libraryItems || [], 
-                rituals: rituals || [], 
-                bookings: bookings || [],
-                testimonials: testimonials || []
+                categories: categories !== null ? categories : prev.categories, 
+                courses: courses !== null ? courses : prev.courses, 
+                students: students !== null ? students : prev.students, 
+                stats: stats !== null ? stats : prev.stats, 
+                teachers: teachers !== null ? teachers : prev.teachers, 
+                libraryItems: libraryItems !== null ? libraryItems : prev.libraryItems, 
+                rituals: rituals !== null ? rituals : prev.rituals, 
+                bookings: bookings !== null ? bookings : prev.bookings,
+                testimonials: testimonials !== null ? testimonials : prev.testimonials
             }));
         } catch (err) {
             console.error("Critical error in dashboard load:", err.message || err);
@@ -93,7 +93,7 @@ export default function AdminDashboardPage() {
         }
     };
 
-    if (authLoading) {
+    if (authLoading && !user) {
         return (
             <div style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', backgroundColor: 'var(--background)' }}>
                 <p>Establishing Sacred Connection...</p>
@@ -307,7 +307,7 @@ function TeachersSection({ teachers, refresh }) {
         if (!confirm("Are you sure you want to remove this teacher?")) return;
         try {
             await adminApi.deleteTeacher(id);
-            refresh();
+            await refresh();
         } catch (err) {
             alert("Error deleting: " + err.message);
         }
@@ -414,7 +414,7 @@ function LibrarySection({ libraryItems, refresh }) {
                 image_url: newItem.image_url // Save raw URL
             });
             setNewItem({ title: '', category: 'Articles', duration: '', image_url: '', content_url: '' });
-            refresh();
+            await refresh();
         } catch (err) {
             alert("Error creating library item: " + err.message);
         } finally {
@@ -426,7 +426,7 @@ function LibrarySection({ libraryItems, refresh }) {
         if (!confirm("Remove this library item?")) return;
         try {
             await adminApi.deleteLibraryItem(id);
-            refresh();
+            await refresh();
         } catch (err) {
             alert("Error deleting: " + err.message);
         }
@@ -502,7 +502,7 @@ function CategoriesSection({ categories, refresh }) {
         try {
             await adminApi.createCategory(newItem);
             setNewItem({ name: '', slug: '', description: '' });
-            refresh();
+            await refresh();
         } catch (err) {
             alert("Error creating category: " + err.message);
         } finally {
@@ -514,7 +514,7 @@ function CategoriesSection({ categories, refresh }) {
         if (!confirm("Are you sure? This may affect courses in this category.")) return;
         try {
             await adminApi.deleteCategory(id);
-            refresh();
+            await refresh();
         } catch (err) {
             alert("Error deleting: " + err.message);
         }
@@ -603,7 +603,7 @@ function CoursesSection({ courses, categories, teachers, refresh }) {
                 title: '', slug: '', category_id: '', course_type: 'free', unlock_mode: 'open',
                 teacher: '', price: 'Free', image_url: '', description: '', start_date: '', level: 'Beginner'
             });
-            refresh();
+            await refresh();
         } catch (err) {
             alert("Error: " + err.message);
         } finally {
@@ -615,7 +615,7 @@ function CoursesSection({ courses, categories, teachers, refresh }) {
         if (!confirm("Are you sure? All lessons and progress for this course will be deleted.")) return;
         try {
             await adminApi.deleteCourse(id);
-            refresh();
+            await refresh();
         } catch (err) {
             alert("Error deleting: " + err.message);
         }
@@ -1517,7 +1517,7 @@ function RitualsSection({ data, refresh, isSuperAdmin }) {
         try {
             await adminApi.manageRitual(newRitual);
             setNewRitual({ id: null, title: '', description: '', price: 'From $108', video_url: '' });
-            refresh();
+            await refresh();
         } catch (err) {
             alert(err.message);
         } finally {
@@ -1544,14 +1544,14 @@ function RitualsSection({ data, refresh, isSuperAdmin }) {
     const handleUpdateStatus = async (id, status) => {
         try {
             await adminApi.updateBookingStatus(id, status);
-            refresh();
+            await refresh();
         } catch (err) { alert(err.message); }
     };
 
     const handleAssignAdmin = async (bookingId, adminId) => {
         try {
             await adminApi.assignBookingAdmin(bookingId, adminId);
-            refresh();
+            await refresh();
         } catch (err) { alert(err.message); }
     };
 
@@ -1559,7 +1559,7 @@ function RitualsSection({ data, refresh, isSuperAdmin }) {
         if (!confirm("Are you sure you want to permanently delete this booking record?")) return;
         try {
             await adminApi.deleteBooking(id);
-            refresh();
+            await refresh();
         } catch (err) { alert(err.message); }
     };
 
@@ -1622,7 +1622,7 @@ function RitualsSection({ data, refresh, isSuperAdmin }) {
                                         <td>
                                             <div style={{ display: 'flex', gap: '1rem' }}>
                                                 <button style={{ ...deleteBtnStyle, color: 'var(--saffron)' }} onClick={() => handleEditSelect(ritual)}>Edit</button>
-                                                <button style={deleteBtnStyle} onClick={async () => { if(confirm("Remove?")) { await adminApi.manageRitual({...ritual, delete: true}); refresh(); } }}>Delete</button>
+                                                <button style={deleteBtnStyle} onClick={async () => { if(confirm("Remove?")) { await adminApi.manageRitual({...ritual, delete: true}); await refresh(); } }}>Delete</button>
                                             </div>
                                         </td>
                                     </tr>

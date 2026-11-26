@@ -18,8 +18,15 @@ export default function LoginPage() {
 
     // If user is already authenticated, redirect them directly to their respective dashboard
     useEffect(() => {
+        const params = typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : null;
+        const isSignedOut = params?.get('signed_out') === 'true';
+
+        // Do not auto-redirect if user has just signed out
+        if (isSignedOut) {
+            return;
+        }
+
         if (!authLoading && user) {
-            const params = typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : null;
             const redirectParam = params?.get('redirect');
             if (redirectParam && redirectParam.startsWith('/') && !redirectParam.startsWith('//')) {
                 router.push(redirectParam);
