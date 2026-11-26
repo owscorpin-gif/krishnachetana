@@ -60,6 +60,46 @@ export const viewport = {
 export default function RootLayout({ children }) {
   return (
     <html lang="en" suppressHydrationWarning>
+      <head>
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `
+              (function() {
+                function isExtensionError(e) {
+                  try {
+                    var msg = (e && (e.message || (e.reason && (e.reason.message || e.reason)))) || "";
+                    var filename = (e && e.filename) || "";
+                    var stack = (e && (e.stack || (e.reason && e.reason.stack))) || "";
+                    var str = (String(msg) + " " + String(filename) + " " + String(stack)).toLowerCase();
+                    return (
+                      str.indexOf("chrome-extension://") !== -1 ||
+                      str.indexOf("moz-extension://") !== -1 ||
+                      str.indexOf("safari-extension://") !== -1 ||
+                      str.indexOf("chrome: call method") !== -1 ||
+                      (str.indexOf("window message") !== -1 && str.indexOf("timed out") !== -1)
+                    );
+                  } catch (err) {
+                    return false;
+                  }
+                }
+                window.addEventListener("error", function(e) {
+                  if (isExtensionError(e)) {
+                    e.preventDefault();
+                    e.stopImmediatePropagation();
+                    return true;
+                  }
+                }, true);
+                window.addEventListener("unhandledrejection", function(e) {
+                  if (isExtensionError(e)) {
+                    e.preventDefault();
+                    e.stopImmediatePropagation();
+                  }
+                }, true);
+              })();
+            `,
+          }}
+        />
+      </head>
       <body className={`${playfair.variable} ${inter.variable}`} suppressHydrationWarning>
         <ThemeProvider>
           <AuthProvider>

@@ -11,9 +11,16 @@ import { sanitizeInput, validateSchema, logSecurityEvent } from "@/lib/api_secur
 // --- INTERNAL HELPER FOR ADMIN ACTIONS ---
 async function performAdminOperation(operationName, table, operation, dataOrId, schema = null, validationKeys = null) {
     try {
-        await requireAdminOrSuperAdmin();
+        const { supabase } = await requireAdminOrSuperAdmin();
 
-        const adminSupabase = await createAdminClient();
+        let dbClient = supabase;
+        if (process.env.SUPABASE_SERVICE_ROLE_KEY) {
+            try {
+                dbClient = await createAdminClient();
+            } catch (e) {
+                console.warn(`[performAdminOperation] Using authenticated client for ${operationName}:`, e.message);
+            }
+        }
 
         if (operation === 'insert') {
             const sanitized = sanitizeInput(dataOrId);
@@ -22,7 +29,7 @@ async function performAdminOperation(operationName, table, operation, dataOrId, 
                 if (!isValid) throw new Error(`Validation failed: ${errors.join(', ')}`);
             }
             
-            const { data, error } = await adminSupabase
+            const { data, error } = await dbClient
                 .from(table)
                 .insert([sanitized])
                 .select();
@@ -31,7 +38,7 @@ async function performAdminOperation(operationName, table, operation, dataOrId, 
         } 
         
         if (operation === 'delete') {
-            const { error } = await adminSupabase
+            const { error } = await dbClient
                 .from(table)
                 .delete()
                 .eq('id', dataOrId);
@@ -115,8 +122,15 @@ export async function deleteLibraryItemAction(itemId) {
 // --- TESTIMONIALS (VOICES OF TRANSFORMATION) ---
 export async function createTestimonialAction(testimonialData) {
     try {
-        await requireAdminPermission('testimonials');
-        const adminSupabase = await createAdminClient();
+        const { supabase } = await requireAdminPermission('testimonials');
+        let dbClient = supabase;
+        if (process.env.SUPABASE_SERVICE_ROLE_KEY) {
+            try {
+                dbClient = await createAdminClient();
+            } catch (e) {
+                console.warn("[createTestimonialAction] Using authenticated client:", e.message);
+            }
+        }
         const sanitized = sanitizeInput(testimonialData);
         const { isValid, errors } = validateSchema(sanitized, { name: 'string', role: 'string', content: 'string' });
         if (!isValid) throw new Error(`Validation failed: ${errors.join(', ')}`);
@@ -129,7 +143,7 @@ export async function createTestimonialAction(testimonialData) {
             rating: Math.max(1, Math.min(5, parseInt(sanitized.rating) || 5))
         };
 
-        const { data, error } = await adminSupabase
+        const { data, error } = await dbClient
             .from('testimonials')
             .insert([insertPayload])
             .select();
@@ -143,8 +157,15 @@ export async function createTestimonialAction(testimonialData) {
 
 export async function updateTestimonialAction(id, updates) {
     try {
-        await requireAdminPermission('testimonials');
-        const adminSupabase = await createAdminClient();
+        const { supabase } = await requireAdminPermission('testimonials');
+        let dbClient = supabase;
+        if (process.env.SUPABASE_SERVICE_ROLE_KEY) {
+            try {
+                dbClient = await createAdminClient();
+            } catch (e) {
+                console.warn("[updateTestimonialAction] Using authenticated client:", e.message);
+            }
+        }
         const sanitized = sanitizeInput(updates);
 
         const updatePayload = {};
@@ -154,7 +175,7 @@ export async function updateTestimonialAction(id, updates) {
         if (sanitized.avatar !== undefined) updatePayload.avatar = sanitized.avatar;
         if (sanitized.rating) updatePayload.rating = Math.max(1, Math.min(5, parseInt(sanitized.rating) || 5));
 
-        const { data, error } = await adminSupabase
+        const { data, error } = await dbClient
             .from('testimonials')
             .update(updatePayload)
             .eq('id', id)
@@ -169,9 +190,16 @@ export async function updateTestimonialAction(id, updates) {
 
 export async function deleteTestimonialAction(id) {
     try {
-        await requireAdminPermission('testimonials');
-        const adminSupabase = await createAdminClient();
-        const { error } = await adminSupabase
+        const { supabase } = await requireAdminPermission('testimonials');
+        let dbClient = supabase;
+        if (process.env.SUPABASE_SERVICE_ROLE_KEY) {
+            try {
+                dbClient = await createAdminClient();
+            } catch (e) {
+                console.warn("[deleteTestimonialAction] Using authenticated client:", e.message);
+            }
+        }
+        const { error } = await dbClient
             .from('testimonials')
             .delete()
             .eq('id', id);

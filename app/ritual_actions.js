@@ -53,7 +53,14 @@ export async function bookRitualAction(formData) {
         const supabase = await createClient();
         const { data: { user } } = await supabase.auth.getUser();
 
-        const adminSupabase = await createAdminClient();
+        let adminSupabase = supabase;
+        if (process.env.SUPABASE_SERVICE_ROLE_KEY) {
+            try {
+                adminSupabase = await createAdminClient();
+            } catch (e) {
+                console.warn("[bookRitualAction] Using authenticated client:", e.message);
+            }
+        }
 
         // Server sets booking control fields:
         // status is always initialized to 'pending'
@@ -104,7 +111,7 @@ export async function bookRitualAction(formData) {
  */
 export async function manageRitualAction(ritualData) {
     try {
-        await requireAdminOrSuperAdmin();
+        const { supabase } = await requireAdminOrSuperAdmin();
 
         if (!ritualData || typeof ritualData !== 'object') {
             return { success: false, error: "Validation error: Invalid ritual data." };
@@ -114,10 +121,22 @@ export async function manageRitualAction(ritualData) {
             return { success: false, error: "Validation error: Invalid ritual ID." };
         }
 
-        const adminSupabase = await createAdminClient();
-        const sanitized = sanitizeInput(ritualData);
+        let dbClient = supabase;
+        if (process.env.SUPABASE_SERVICE_ROLE_KEY) {
+            try {
+                dbClient = await createAdminClient();
+            } catch (e) {
+                console.warn("[manageRitualAction] Using authenticated client:", e.message);
+            }
+        }
 
-        const { data, error } = await adminSupabase
+        const sanitized = sanitizeInput(ritualData);
+        // If id is null or empty, delete it so Postgres auto-generates a UUID on insert
+        if (!sanitized.id) {
+            delete sanitized.id;
+        }
+
+        const { data, error } = await dbClient
             .from('rituals')
             .upsert(sanitized)
             .select();
@@ -137,7 +156,7 @@ export async function manageRitualAction(ritualData) {
  */
 export async function assignBookingAdminAction(bookingId, adminId) {
     try {
-        await requireAdminOrSuperAdmin();
+        const { supabase } = await requireAdminOrSuperAdmin();
 
         if (!isValidUUID(bookingId)) {
             return { success: false, error: "Validation error: Invalid booking ID." };
@@ -147,8 +166,14 @@ export async function assignBookingAdminAction(bookingId, adminId) {
             return { success: false, error: "Validation error: Invalid admin ID." };
         }
 
-        const adminSupabase = await createAdminClient();
-        const { error } = await adminSupabase
+        let dbClient = supabase;
+        if (process.env.SUPABASE_SERVICE_ROLE_KEY) {
+            try {
+                dbClient = await createAdminClient();
+            } catch (e) {}
+        }
+
+        const { error } = await dbClient
             .from('ritual_bookings')
             .update({ assigned_admin_id: adminId || null })
             .eq('id', bookingId);
@@ -168,7 +193,7 @@ export async function assignBookingAdminAction(bookingId, adminId) {
  */
 export async function updateBookingStatusAction(bookingId, status) {
     try {
-        await requireAdminOrSuperAdmin();
+        const { supabase } = await requireAdminOrSuperAdmin();
 
         if (!isValidUUID(bookingId)) {
             return { success: false, error: "Validation error: Invalid booking ID." };
@@ -181,8 +206,14 @@ export async function updateBookingStatusAction(bookingId, status) {
             };
         }
 
-        const adminSupabase = await createAdminClient();
-        const { error } = await adminSupabase
+        let dbClient = supabase;
+        if (process.env.SUPABASE_SERVICE_ROLE_KEY) {
+            try {
+                dbClient = await createAdminClient();
+            } catch (e) {}
+        }
+
+        const { error } = await dbClient
             .from('ritual_bookings')
             .update({ status })
             .eq('id', bookingId);
@@ -202,14 +233,20 @@ export async function updateBookingStatusAction(bookingId, status) {
  */
 export async function deleteBookingAction(bookingId) {
     try {
-        await requireAdminOrSuperAdmin();
+        const { supabase } = await requireAdminOrSuperAdmin();
 
         if (!isValidUUID(bookingId)) {
             return { success: false, error: "Validation error: Invalid booking ID." };
         }
 
-        const adminSupabase = await createAdminClient();
-        const { error } = await adminSupabase
+        let dbClient = supabase;
+        if (process.env.SUPABASE_SERVICE_ROLE_KEY) {
+            try {
+                dbClient = await createAdminClient();
+            } catch (e) {}
+        }
+
+        const { error } = await dbClient
             .from('ritual_bookings')
             .delete()
             .eq('id', bookingId);
